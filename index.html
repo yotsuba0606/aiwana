@@ -2,1173 +2,323 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>I Wanna Be The Survivor (体験版)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>I WANNA BE THE ENDURANCE</title>
 <style>
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; background: #090a0f; color: #fff; font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', sans-serif; overflow: hidden; display: flex; justify-content: center; align-items: center; }
-  #game-wrapper { position: relative; width: 100vw; height: 100vh; max-width: 177.78vh; max-height: 56.25vw; background: #11131c; box-shadow: 0 0 40px rgba(0,0,0,0.9); overflow: hidden; }
-  canvas { display: block; width: 100%; height: 100%; }
-  .hidden { display: none !important; }
-
-  #portrait-warning { display: none; position: fixed; inset: 0; background: rgba(9,10,15,0.96); z-index: 9999; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 24px; }
-  @media screen and (orientation: portrait) and (max-width: 900px) { #portrait-warning { display: flex; } }
-
-  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; pointer-events: none; }
-  .overlay.active { pointer-events: auto; }
-  #title-screen { background: radial-gradient(circle at center, #1b2036 0%, #0b0d14 100%); }
-  .title-badge { background: #e63946; color: #fff; font-size: clamp(11px, 1.5vw, 15px); font-weight: bold; padding: 4px 14px; border-radius: 20px; margin-bottom: 10px; box-shadow: 0 0 15px rgba(230,57,70,0.6); }
-  .game-title { font-size: clamp(24px, 4.8vw, 54px); font-weight: 900; text-align: center; text-shadow: 0 4px 0 #7a121b, 0 0 25px rgba(255,70,85,0.5); margin-bottom: 6px; }
-  .game-subtitle { font-size: clamp(14px, 2.2vw, 24px); color: #ffd166; font-weight: 800; margin-bottom: 32px; }
-  .menu-buttons { display: flex; flex-direction: column; gap: 16px; width: clamp(200px, 28vw, 300px); }
-  .btn { background: linear-gradient(180deg, #2b324d 0%, #1a1f33 100%); border: 2px solid #5c6b9c; color: #fff; font-size: clamp(16px, 2.2vw, 22px); font-weight: 800; padding: 12px 20px; border-radius: 8px; cursor: pointer; transition: 0.12s; }
-  .btn:hover:not(:disabled) { border-color: #ffd166; box-shadow: 0 0 18px rgba(255,209,102,0.4); transform: translateY(-2px); }
-  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-  #gear-btn { position: absolute; top: 14px; right: 14px; width: clamp(44px, 5.2vw, 56px); height: clamp(44px, 5.2vw, 56px); background: rgba(25,30,48,0.88); border: 2px solid #5c6b9c; border-radius: 50%; color: #fff; font-size: clamp(22px, 2.8vw, 30px); display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 50; }
-  #gear-btn.dev-active { border-color: #06d6a0; box-shadow: 0 0 14px rgba(6,214,160,0.6); }
-
-  .modal-backdrop { position: absolute; inset: 0; background: rgba(5,7,12,0.82); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; z-index: 100; }
-  .modal-box { background: #171b2b; border: 2px solid #5c6b9c; border-radius: 12px; padding: 20px 24px; width: min(92%, 480px); max-height: 88vh; overflow-y: auto; }
-  .modal-title { font-size: 18px; font-weight: 800; color: #ffd166; margin-bottom: 12px; border-bottom: 1px solid #2f3754; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
-  .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
-  .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 6px; border: 1px solid #5c6b9c; background: #252c45; color: #fff; font-weight: bold; cursor: pointer; }
-  .btn-sm.danger { background: #9e2a2b; border-color: #e63946; }
-  .btn-sm.primary { background: #1d6f5c; border-color: #06d6a0; }
-  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #252b42; font-size: 14px; }
-  .dev-section { margin-top: 12px; padding: 12px; background: rgba(6,214,160,0.08); border: 1px solid rgba(6,214,160,0.4); border-radius: 8px; }
-  .dev-section h4 { color: #06d6a0; font-size: 14px; margin-bottom: 8px; }
-  input[type="password"], select { background: #0d101a; border: 1px solid #5c6b9c; color: #fff; padding: 6px 10px; border-radius: 5px; font-size: 13px; }
-
-  /* タッチ操作UI（左右スライド抜け防止パッド構造） */
-  #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
-  #move-pad {
-    position: absolute;
-    pointer-events: auto;
-    display: flex;
-    gap: 14px;
-    padding: 26px 22px; /* 指が上下左右に少しズレても反応する広めの判定帯 */
-    margin: -26px -22px;
-    touch-action: none;
-  }
-  #cluster-action { position: absolute; pointer-events: none; }
-  .touch-btn {
-    pointer-events: auto;
-    width: clamp(78px, 11.5vw, 112px);
-    height: clamp(78px, 11.5vw, 112px);
-    border-radius: 50%;
-    background: rgba(15, 20, 35, 0.36);
-    border: 2.5px solid rgba(255, 255, 255, 0.65);
-    color: #fff;
-    font-size: clamp(20px, 2.8vw, 28px);
-    font-weight: 900;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    box-shadow: 0 6px 16px rgba(0,0,0,0.45);
-    touch-action: none;
-  }
-  .touch-btn span { font-size: 11px; font-weight: 800; margin-top: 2px; }
-  .touch-btn.pressed { background: rgba(255, 209, 102, 0.52); border-color: #ffd166; transform: scale(0.95); }
-  #btn-retry-touch { position: absolute; top: 14px; right: 84px; width: auto; height: 50px; padding: 0 20px; border-radius: 25px; font-size: 16px; background: rgba(230, 57, 70, 0.5); border-color: #ffccd5; }
-
-  #hud-bar { position: absolute; top: 12px; left: 16px; display: flex; gap: 10px; font-size: clamp(13px, 1.6vw, 16px); font-weight: 800; pointer-events: none; z-index: 25; text-shadow: 0 2px 4px #000; }
-  .hud-pill { background: rgba(15,18,28,0.72); border: 1px solid rgba(255,255,255,0.28); padding: 6px 14px; border-radius: 8px; }
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+  html,body{width:100%;height:100%;background:#0b0d14;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:sans-serif}
+  canvas{background:#111;max-width:100%;max-height:100%;aspect-ratio:16/9;touch-action:none}
+  #pad{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+  .tbtn{position:absolute;pointer-events:auto;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:rgba(255,255,255,.38);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .tbtn.on{background:rgba(255,255,255,.24);color:#fff}
+  #bL{left:22px;bottom:24px;width:68px;height:68px}
+  #bR{left:104px;bottom:24px;width:68px;height:68px}
+  #bJ{right:26px;bottom:24px;width:78px;height:78px}
+  #bRetry,#bHub{top:52px;width:46px;height:46px;font-size:12px;border-radius:12px}
+  #bRetry{right:26px}#bHub{right:80px}
+  #dev{position:fixed;top:10px;right:14px;z-index:20;display:flex;gap:6px}
+  .pill{background:rgba(15,20,32,.6);color:#e2e8f0;border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:4px 10px;font-size:11px;cursor:pointer}
+  .pill.on{background:rgba(220,38,38,.8);color:#fff}
 </style>
 </head>
 <body>
-
-<div id="portrait-warning">
-  <div style="font-size:48px; margin-bottom:14px;">📱</div>
-  <h2>横画面にしてプレイしてください</h2>
+<canvas id="c" width="960" height="540"></canvas>
+<div id="dev">
+  <button id="tTAS" class="pill">TAS: OFF</button>
+  <button id="tUL" class="pill">UNLOCK</button>
+  <button id="tPad" class="pill">PAD</button>
 </div>
-
-<div id="game-wrapper">
-  <canvas id="gameCanvas" width="1280" height="720"></canvas>
-  <button id="gear-btn" title="設定 / 開発者モード">⚙</button>
-
-  <div id="hud-bar" class="hidden">
-    <div class="hud-pill" id="hud-deaths">DEATHS: 0</div>
-    <div class="hud-pill hidden" id="hud-dev-badge" style="color:#06d6a0; border-color:#06d6a0;">DEV</div>
-    <div class="hud-pill hidden" id="hud-tas-badge" style="color:#ffd166; border-color:#ffd166;">TAS AI</div>
-  </div>
-
-  <!-- ① タイトル画面 -->
-  <div id="title-screen" class="overlay active">
-    <div class="title-badge">TRIAL VERSION / 開発中ビルド</div>
-    <h1 class="game-title">I Wanna Be The Survivor</h1>
-    <div class="game-subtitle">(体験版)</div>
-    <div class="menu-buttons">
-      <button class="btn" id="btn-start">START</button>
-      <button class="btn" id="btn-continue" disabled>CONTINUE</button>
-    </div>
-    <p style="position:absolute; bottom:16px; font-size:12px; color:#7c88a8;">
-      PC: [←][→]移動 / [↑][Z][Shift][Space]2段ジャンプ / [R]リトライ / [Esc]設定
-    </p>
-  </div>
-
-  <!-- タッチ操作コントローラー -->
-  <div id="touch-controls" class="hidden">
-    <button class="touch-btn" id="btn-retry-touch">↻ RETRY</button>
-    <div id="move-pad">
-      <div class="touch-btn" id="t-left">◀<span>LEFT</span></div>
-      <div class="touch-btn" id="t-right">▶<span>RIGHT</span></div>
-    </div>
-    <div id="cluster-action">
-      <div class="touch-btn" id="t-jump">▲<span>JUMP</span></div>
-    </div>
-  </div>
-
-  <!-- セーブデータ上書き確認モーダル -->
-  <div id="overwrite-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div class="modal-title">⚠ セーブデータの確認</div>
-      <p style="font-size:14px; line-height:1.6; color:#d8deeb;">既存のセーブデータがあります。初期化して最初から始めますか？</p>
-      <div class="modal-actions">
-        <button class="btn-sm" id="btn-overwrite-cancel">キャンセル</button>
-        <button class="btn-sm danger" id="btn-overwrite-confirm">上書きして開始</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 設定 ＆ 開発者モード モーダル -->
-  <div id="settings-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div class="modal-title">
-        <span>⚙ 設定 & 開発者モード</span>
-        <button class="btn-sm" id="btn-close-settings">✕</button>
-      </div>
-
-      <div class="setting-row">
-        <span>タッチ操作ボタン表示</span>
-        <select id="opt-touch-visible">
-          <option value="auto">自動（タッチ端末で表示）</option>
-          <option value="on">常に表示</option>
-          <option value="off">非表示</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <span>操作ボタンの左右配置</span>
-        <select id="opt-btn-side">
-          <option value="standard">左: 移動 / 右: ジャンプ</option>
-          <option value="swapped">左: ジャンプ / 右: 移動</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <span>操作ボタンの高さ位置</span>
-        <select id="opt-btn-vpos">
-          <option value="bottom">下部（標準）</option>
-          <option value="middle">中央寄り（高め）</option>
-          <option value="top">上部</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <span>BGM・効果音</span>
-        <select id="opt-sound">
-          <option value="on">ON</option>
-          <option value="off">OFF (ミュート)</option>
-        </select>
-      </div>
-      <div class="setting-row">
-        <span>当たり判定コア常時表示</span>
-        <input type="checkbox" id="opt-hitbox" checked style="width:20px; height:20px;">
-      </div>
-
-      <div id="dev-lock-box" class="dev-section">
-        <h4>🔒 開発者モード認証</h4>
-        <div style="display:flex; gap:8px;">
-          <input type="password" id="dev-pass-input" placeholder="パスワード (6桁)" maxlength="10" style="flex:1;">
-          <button class="btn-sm primary" id="btn-dev-unlock">解除</button>
-        </div>
-        <p id="dev-pass-msg" style="font-size:12px; color:#ff6b6b; margin-top:6px;"></p>
-      </div>
-
-      <div id="dev-panel-box" class="dev-section hidden">
-        <h4>🛠 開発者モード (有効)</h4>
-        <div class="setting-row">
-          <span>無敵モード (デス無効)</span>
-          <input type="checkbox" id="dev-god" style="width:20px; height:20px;">
-        </div>
-        <div class="setting-row">
-          <span>TASモード (完全自動回避AI)</span>
-          <input type="checkbox" id="dev-tas" style="width:20px; height:20px;">
-        </div>
-        <div class="setting-row">
-          <span>全ワープの鎖を一時解除</span>
-          <input type="checkbox" id="dev-unlock-chains" style="width:20px; height:20px;">
-        </div>
-        <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
-          <button class="btn-sm" id="dev-warp-hub">ハブ画面へ</button>
-          <button class="btn-sm" id="dev-warp-s1">Stage 1へ直行</button>
-          <button class="btn-sm danger" id="dev-reset-save">セーブ削除</button>
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <button class="btn-sm" id="btn-to-title">タイトル画面へ戻る</button>
-      </div>
-    </div>
-  </div>
+<div id="pad">
+  <div id="bL" class="tbtn">◀</div><div id="bR" class="tbtn">▶</div><div id="bJ" class="tbtn">JMP</div>
+  <div id="bRetry" class="tbtn">R</div><div id="bHub" class="tbtn">HUB</div>
 </div>
-
 <script>
-(() => {
-  'use strict';
+(()=>{
+const c=document.getElementById('c'),ctx=c.getContext('2d'),W=960,H=540,G=.42,MAX_F=11.5;
+const SAVE_K='iwanna_prod_v1';
+let save={clearedN:[0,0,0,0,0],clearedE:[0,0,0,0,0],exUnlocked:false,deaths:0,charIdx:0};
+try{Object.assign(save,JSON.parse(localStorage.getItem(SAVE_K)||'{}'))}catch(e){}
+const persist=()=>{try{localStorage.setItem(SAVE_K,JSON.stringify(save))}catch(e){}};
 
-  const SAVE_KEY = 'iwbt_survivor_trial_save_v1';
-  const SETTINGS_KEY = 'iwbt_survivor_trial_settings_v1';
-  const DEV_PASS = '060612';
-  const W = 1280, H = 720;
+const CHARS=[
+  {name:'BOY', desc:'標準バランス',sp:3.6, j1:8.4, j2:7.2},
+  {name:'GIRL',desc:'同性能スキン',sp:3.6, j1:8.4, j2:7.2},
+  {name:'WOLF',desc:'横速め・跳微低',sp:4.18,j1:7.95,j2:6.85}
+];
+const STAGES=[
+  {name:'STAGE 1 : MEADOW', dN:40, dE:45, bpmN:128,bpmE:150,boss:[480,92], sc:[261.6,293.7,329.6,392,440,523.3,587.3,659.3], w:'triangle'},
+  {name:'STAGE 2 : SNOW',   dN:55, dE:65, bpmN:132,bpmE:158,boss:[855,425],sc:[329.6,370,392,493.9,523.3,659.3,740,784],   w:'sine'},
+  {name:'STAGE 3 : WATER',  dN:70, dE:85, bpmN:124,bpmE:152,boss:[850,175],sc:[220,261.6,293.7,329.6,392,440,523.3,587.3], w:'sine'},
+  {name:'STAGE 4 : RETRO',  dN:80, dE:100,bpmN:142,bpmE:172,boss:[855,375],sc:[261.6,311.1,349.2,392,466.2,523.3,622.3,784], w:'square'},
+  {name:'STAGE 5 : PIANO',  dN:100,dE:120,bpmN:162,bpmE:192,boss:[855,420],sc:[293.7,329.6,349.2,440,466.2,554.4,587.3,698.5], w:'sawtooth'}
+];
+const TERRAINS=[
+  [[0,485,W,55,1],[140,385,160,16],[400,315,160,16],[660,385,160,16]],
+  [[0,485,W,55,1],[250,390,155,16],[500,390,155,16],[250,295,155,16],[500,295,155,16]],
+  [[0,485,W,55,1],[220,365,170,16],[510,365,170,16]],
+  [[0,485,W,55,1],[210,375,155,16],[485,395,155,16],[465,275,165,16]],
+  [[0,485,W,55,1],[185,405,145,15],[425,405,145,15],[185,315,145,15],[425,315,145,15],[185,225,145,15],[425,225,145,15]]
+];
 
-  let saveData = null;
-  let settings = { touchVisible: 'auto', btnSide: 'standard', btnVpos: 'bottom', sound: 'on', showHitbox: true };
-  let devState = { unlocked: false, godMode: false, tasMode: false, unlockChains: false };
+let scene='TITLE',cursor=0,isEX=false,stIdx=0,tas=false,tasGoal=null;
+let stTime=0,stDur=40,stFrame=0,waterState='n',waterTimer=0,floorBroken=false;
+let plats=[],bullets=[],lasers=[],guides=[],parts=[],portals=[],peds=[];
+const keys={},pressed={};
+const P={x:160,y:420,w:18,h:24,vx:0,vy:0,onG:false,jLeft:2,dir:1,dead:false,dTimer:0,swim:false,af:0};
 
-  function loadStorage() {
-    try {
-      const s = localStorage.getItem(SAVE_KEY); if (s) saveData = JSON.parse(s);
-      const st = localStorage.getItem(SETTINGS_KEY); if (st) settings = { ...settings, ...JSON.parse(st) };
-    } catch (e) {}
+const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+const clearP=()=>{for(const k in pressed)delete pressed[k]};
+const distSeg=(px,py,x1,y1,x2,y2)=>{
+  const l2=(x2-x1)**2+(y2-y1)**2;
+  if(!l2)return Math.hypot(px-x1,py-y1);
+  const t=Math.max(0,Math.min(1,((px-x1)*(x2-x1)+(py-y1)*(y2-y1))/l2));
+  return Math.hypot(px-(x1+t*(x2-x1)),py-(y1+t*(y2-y1)));
+};
+
+// 入力＆タッチ
+addEventListener('keydown',e=>{if(!keys[e.code])pressed[e.code]=1;keys[e.code]=1;if(e.code==='KeyT')toggleTAS();if(e.code==='KeyR'&&scene==='STAGE')startStage(stIdx,isEX);if(e.code==='Escape'&&scene==='STAGE')enterHub();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=0);
+const pad=document.getElementById('pad');
+if('ontouchstart'in window||navigator.maxTouchPoints)pad.style.display='block';
+document.getElementById('tPad').onclick=()=>pad.style.display=pad.style.display==='none'?'block':'none';
+function toggleTAS(){tas=!tas;const b=document.getElementById('tTAS');b.textContent=`TAS: ${tas?'ON':'OFF'}`;b.classList.toggle('on',tas)}
+document.getElementById('tTAS').onclick=toggleTAS;
+document.getElementById('tUL').onclick=()=>{save.clearedN=[1,1,1,1,1];save.exUnlocked=true;persist();if(scene==='HUB')buildHub()};
+function bindPad(id,code){const el=document.getElementById(id);const on=e=>{e.preventDefault();if(!keys[code])pressed[code]=1;keys[code]=1;el.classList.add('on')};const off=e=>{e.preventDefault();keys[code]=0;el.classList.remove('on')};['touchstart','mousedown'].forEach(ev=>el.addEventListener(ev,on,{passive:false}));['touchend','touchcancel','mouseup','mouseleave'].forEach(ev=>el.addEventListener(ev,off,{passive:false}))}
+bindPad('bL','ArrowLeft');bindPad('bR','ArrowRight');bindPad('bJ','ShiftLeft');
+document.getElementById('bRetry').onclick=()=>{if(scene==='STAGE')startStage(stIdx,isEX)};
+document.getElementById('bHub').onclick=()=>{if(scene==='STAGE')enterHub()};
+
+c.addEventListener('pointerdown',e=>{
+  initAudio();
+  const r=c.getBoundingClientRect(),cy=(e.clientY-r.top)*(H/r.height);
+  if(scene==='TITLE'){
+    if(cy>=250&&cy<=300){cursor=0;startGame(true)}
+    else if(cy>=302&&cy<=352){cursor=1;startGame(false)}
+    else if(cy>=368&&cy<=465){save.charIdx=(save.charIdx+1)%3;persist()}
+  }else if(scene==='CLEAR')enterHub();
+});
+
+// Web Audio BGM
+let actx=null,bgmT=0,bgmStep=0;
+function initAudio(){if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)actx=new AC()}if(actx&&actx.state==='suspended')actx.resume()}
+function tone(f,d,t='triangle',v=.05,s=0){if(!actx||f<=0)return;const n=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.type=t;o.frequency.setValueAtTime(f,n);if(s)o.frequency.exponentialRampToValueAtTime(s,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+d+.01)}
+function updateBGM(dt){
+  if(!actx||actx.state!=='running'||(scene!=='STAGE'&&scene!=='HUB'))return;
+  const st=STAGES[stIdx],bpm=scene==='HUB'?(isEX?140:112):(isEX?st.bpmE:st.bpmN),step=30/bpm;
+  bgmT+=dt;if(bgmT<step)return;bgmT-=step;
+  const climax=scene==='STAGE'&&(stDur-stTime)<=Math.min(16,stDur*.24),i=bgmStep%16;
+  if(i%4===0)tone(isEX?120:95,.1,'sine',isEX?.08:.05,36);
+  const pat=[0,2,4,3,5,4,2,6,1,3,5,4,6,5,7,4];
+  const f=st.sc[pat[i]]*(climax?1.5:1)*(isEX&&i%2?1.25:1);
+  tone(f,step*1.05,isEX&&st.w==='triangle'?'sawtooth':st.w,(scene==='HUB'?.025:.042)*(climax?1.2:1));
+  bgmStep++;
+}
+
+// 物理（全床：下から貫通不可）
+function resetP(x,y){Object.assign(P,{x,y,vx:0,vy:0,onG:false,jLeft:2,dead:false,dTimer:0,swim:false})}
+function moveP(p,list){
+  p.x=Math.max(8,Math.min(W-8-p.w,p.x+p.vx));
+  for(const pl of list)if(pl.st!=='b'&&hit(p,pl))p.x=p.vx>0?pl.x-p.w:pl.x+pl.w;
+  p.vy=Math.min(MAX_F,p.vy+(p.swim?G*.62:G));
+  p.y=Math.max(6,p.y+p.vy);p.onG=false;
+  for(const pl of list)if(pl.st!=='b'&&hit(p,pl)){if(p.vy>0){p.y=pl.y-p.h;p.vy=0;p.onG=true;p.jLeft=2}else{p.y=pl.y+pl.h;p.vy=0}}
+}
+const addB=(x,y,vx,vy,r,shape,color,rim='#fff',rotSpd=0,w=r*2,h=r*2,wave=0)=>bullets.push({x,y,vx,vy,r,shape,color,rim,rot:Math.atan2(vy,vx),rotSpd,w,h,wave,age:0});
+const addL=(x1,y1,x2,y2,wf,af,w,color)=>lasers.push({x1,y1,x2,y2,wf,af,w,color,t:0});
+const addG=(x,y,w,h,txt,life=105)=>guides.push({x,y,w,h,txt,age:0,life});
+const burst=(x,y,color,n=16)=>{for(let i=0;i<n;i++){const a=Math.PI*2*i/n,s=1.5+Math.random()*4;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:28,color})}};
+
+// ハブ＆ステージ
+function enterHub(){scene='HUB';bullets=lasers=guides=parts=[];buildHub()}
+function buildHub(){
+  plats=[{x:0,y:485,w:W,h:55,st:'s'},{x:110,y:390,w:150,h:16,st:'s'},{x:405,y:345,w:150,h:16,st:'s'},{x:700,y:390,w:150,h:16,st:'s'}];
+  resetP(470,440);
+  const xs=[130,290,470,650,810],ys=[342,437,297,437,342];
+  portals=STAGES.map((_,i)=>({idx:i,x:xs[i],y:ys[i],w:36,h:48,lbl:isEX?`EX-${i+1}`:`ST ${i+1}`,clr:isEX?save.clearedE[i]:save.clearedN[i]}));
+  if(save.exUnlocked)portals.push({sw:1,x:902,y:433,w:38,h:52,lbl:isEX?'NORMAL':'EXTRA'});
+  peds=CHARS.map((ch,i)=>({ci:i,x:34+i*46,y:458,w:32,h:27,lbl:ch.name}));
+}
+function startGame(reset){if(reset){save.clearedN=[0,0,0,0,0];save.clearedE=[0,0,0,0,0];save.exUnlocked=false;save.deaths=0;persist()}isEX=false;enterHub()}
+function startStage(idx,ex){
+  initAudio();stIdx=idx;isEX=ex;scene='STAGE';
+  const s=STAGES[idx];stDur=ex?s.dE:s.dN;stTime=stFrame=waterTimer=bgmStep=bgmT=0;
+  waterState='n';floorBroken=false;bullets=lasers=guides=parts=[];
+  plats=TERRAINS[idx].map(t=>({x:t[0],y:t[1],w:t[2],h:t[3],g:!!t[4],st:'s'}));
+  resetP([470,130,280,140,240][idx],450);
+}
+function killP(){if(P.dead)return;P.dead=1;P.dTimer=0;save.deaths++;persist();burst(P.x+9,P.y+12,'#ef4444',24);tone(150,.35,'sawtooth',.12,42)}
+
+// 固定譜面
+function runScript(f){
+  const s=STAGES[stIdx],[bx,by]=s.boss,prog=stTime/stDur,climax=(stDur-stTime)<=Math.min(16,stDur*.24);
+  if(isEX&&f%240===60&&!climax){const r=(f/240|0)%2===0;addG(r?40:480,120,420,360,r?'MOVE RIGHT >>>':'<<< MOVE LEFT');addL(r?210:680,0,r?210:680,H,75,45,36,'#fef08a')}
+
+  if(stIdx===0){ // 草原（最下段左右弾なし）
+    const iv=isEX?28:42;
+    if(f%iv===0){const w=f/iv|0,n=isEX?7:5,ba=Math.PI/2+Math.sin(w*.55)*.48;for(let i=0;i<n;i++){const a=ba+(i-(n-1)/2)*.24,sp=(isEX?3.5:2.7)+(w%2)*.5;addB(bx,by,Math.cos(a)*sp,Math.sin(a)*sp,6,i%2?'diamond':'circle',isEX?'#38bdf8':'#f43f5e','#fff',.08)}}
+    if(prog>.3&&f%(isEX?55:85)===0){const d=(f/55|0)%2?1:-1;addB(d>0?120:W-120,18,d*(isEX?2.4:1.8),isEX?3.2:2.5,7,'ring','#f59e0b')}
+    if(climax&&f%(isEX?16:24)===0){const a=Math.PI/2+Math.cos(f*.09)*.72;addB(bx,by,Math.cos(a)*4.1,Math.sin(a)*4.1,6,'star','#fbbf24','#fff',.12)}
+  }else if(stIdx===1){ // 雪
+    const step=isEX?24:36;
+    if(f%step===0){const k=f/step|0,ty=[455,370,275,195][k%4],a=Math.atan2(ty-by,180-bx),sp=isEX?4.2:3.2;addB(bx-20,by-10,Math.cos(a)*sp,Math.sin(a)*sp,6,'needle',isEX?'#67e8f9':'#1e3a8a','#bae6fd');if(isEX||k%2===0)addB(bx-20,by-10,Math.cos(a+.16)*sp*.85,Math.sin(a+.16)*sp*.85,7,'star','#6d28d9','#e9d5ff',.1)}
+    if(f%(isEX?18:28)===0)addB(((f*73)%(W-140))+50,12,Math.sin(f*.015)*(isEX?1.8:1.1),isEX?2.9:2.2,5,'diamond','#0284c7','#fff',.06);
+    if(climax&&f%(isEX?95:135)===0){const ly=(f/95|0)%2?365:270;addL(0,ly,W,ly,65,32,18,'#38bdf8')}
+  }else if(stIdx===2){ // 水中（予兆→床消滅10秒無限ジャンプ）
+    waterTimer++;
+    if(waterState==='n'&&waterTimer>=840){waterState='w';waterTimer=0;plats.forEach(p=>p.st='w');addG(240,140,480,150,'WARNING! FLOOR VANISHING -> SWIM!',110)}
+    else if(waterState==='w'&&waterTimer>=110){waterState='s';waterTimer=0;plats.forEach(p=>p.st='b');P.swim=true;burst(480,485,'#38bdf8',24)}
+    else if(waterState==='s'&&waterTimer>=600){waterState='n';waterTimer=0;plats.forEach(p=>p.st='s');P.swim=false;if(P.y>450)P.y=445}
+    if(P.y>H+10)killP();
+    const iv=isEX?26:38;
+    if(f%iv===0){const k=f/iv|0;for(let i=0;i<4;i++){const a=Math.PI*.72+(i/3)*.56+Math.sin(k*.4)*.12,sp=isEX?3.4:2.6;addB(bx-18,by,Math.cos(a)*sp,Math.sin(a)*sp,7,i%2?'circle':'ring',i%2?'#a3e635':'#fb7185','#fff',0,14,14,isEX?1.4:.9)}}
+    if(f%(isEX?32:48)===0)addB(90+((f*131)%720),H-10,Math.sin(f*.05)*.6,-(isEX?2.7:2),8,'ring','#f97316');
+  }else if(stIdx===3){ // レトロ
+    if(f%(isEX?210:280)===40){addG(205,235,430,160,'CLIMB LEFT -> TOP RIGHT!',110);addL(0,462,W,462,80,55,26,'#a3e635')}
+    const step=isEX?20:30;
+    if(f%step===0){const k=f/step|0,fan=isEX?5:3;for(let i=0;i<fan;i++){const a=Math.PI+(i-(fan-1)/2)*.28+Math.sin(k*.5)*.25,sp=isEX?4:3.1;addB(bx-16,by,Math.cos(a)*sp,Math.sin(a)*sp,6,'pixel',i%2?'#f472b6':'#22d3ee','#fff',.12)}}
+    if(climax&&f%(isEX?75:105)===0){const gx=180+(((f/75|0)*190)%580);addL(gx,0,gx,H,60,26,18,'#e879f9')}
+  }else{ // ピアノ（EX残り1/3床破壊）
+    if(isEX&&!floorBroken&&prog>=2/3){floorBroken=true;plats.forEach(p=>{if(p.g)p.st='b'});burst(480,490,'#ef4444',36);addG(175,195,410,230,'FLOOR DESTROYED!',130)}
+    if(floorBroken&&P.y>H+10)killP();
+    const bStep=isEX?26:36;
+    if(f%bStep===0){const k=f/bStep|0;addB(bx-20,[455,375,285,195][k%4],-(isEX?4.8:3.8),0,6,'bar',k%2?'#f43f5e':'#fbbf24','#fff',0,28,9)}
+    const rStep=isEX?11:16;
+    if(f%rStep===0){const k=f/rStep|0,a=Math.PI*1.08+Math.sin(k*.48)*.65,sp=(isEX?4.7:3.8)+(climax?.7:0);addB(bx-16,by-24,Math.cos(a)*sp,Math.sin(a)*sp,6,k%3?'needle':'star',climax?'#fff':'#ef4444','#fde047',.15)}
+    if(climax&&f%(isEX?52:72)===0){const lx=170+((f/52|0)%4)*145;addL(lx,0,lx,H,52,22,16,'#fde047')}
   }
-  function writeSave() {
-    if (!saveData) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
-    document.getElementById('btn-continue').disabled = !saveData;
+}
+
+// 先読みTAS AI
+function calcTAS(){
+  const ch=CHARS[save.charIdx];
+  let gx=360,gy=440;
+  if(stIdx===2&&waterState!=='n'){gx=340;gy=230}
+  else if(stIdx===3){const low=lasers.some(l=>l.y1>420);gx=low?530:280;gy=low?245:345}
+  else if(stIdx===4&&floorBroken){gx=320;gy=285}
+  if(guides.length){const g=guides[guides.length-1];gx=g.x+g.w/2;gy=g.y+g.h/2}
+  tasGoal={x:gx,y:gy};
+  const acts=[[0,0,0],[-1,0,0],[1,0,0],[0,0,1],[-1,0,1],[1,0,1]];
+  let best=-1e9,pick=acts[0];
+  for(const [dx,_,jmp]of acts){
+    if(jmp&&!P.onG&&P.jLeft<=0&&!P.swim)continue;
+    let sx=P.x,sy=P.y,svy=P.vy,sg=P.onG,sj=P.jLeft,pen=0;
+    if(jmp){if(P.swim)svy=-ch.j1*.72;else if(sg){svy=-ch.j1;sg=0;sj=1}else if(sj>0){svy=-ch.j2;sj--}}
+    for(let t=1;t<=22;t++){
+      sx=Math.max(8,Math.min(W-8-P.w,sx+dx*ch.sp));
+      svy=Math.min(MAX_F,svy+(P.swim?G*.62:G));sy+=svy;
+      for(const pl of plats)if(pl.st!=='b'&&sx<pl.x+pl.w&&sx+P.w>pl.x&&sy<pl.y+pl.h&&sy+P.h>pl.y&&svy>0){sy=pl.y-P.h;svy=0;sg=1;sj=2}
+      if(sy>H-18)pen+=5e4;
+      const cx=sx+9,cy=sy+12;
+      for(const b of bullets){const bx=b.x+b.vx*t,by=b.y+b.vy*t,sr=(b.shape==='bar'?b.w*.5:b.r)+11;if(Math.abs(cx-bx)<sr&&Math.abs(cy-by)<sr)pen+=25000/t}
+      for(const l of lasers){const lt=l.t+t;if(lt>=l.wf-8&&lt<=l.wf+l.af&&distSeg(cx,cy,l.x1,l.y1,l.x2,l.y2)<l.w*.5+16)pen+=3e4/t}
+    }
+    const sc=-pen-Math.hypot(sx+9-gx,sy+12-gy)*.45-(sx<45||sx>W-135?90:0)-(jmp?6:0);
+    if(sc>best){best=sc;pick=[dx,0,jmp]}
   }
-  function writeSettings() {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
-    applyTouchLayout();
+  return pick;
+}
+
+// 固定60fps更新
+function step(){
+  const ch=CHARS[save.charIdx];
+  if(scene==='TITLE'){
+    if(pressed.ArrowUp||pressed.ArrowDown)cursor=1-cursor;
+    if(pressed.ArrowLeft){save.charIdx=(save.charIdx+2)%3;persist()}
+    if(pressed.ArrowRight){save.charIdx=(save.charIdx+1)%3;persist()}
+    if(pressed.Enter||pressed.Space||pressed.ShiftLeft){initAudio();startGame(cursor===0)}
+  }else if(scene==='HUB'){
+    const mL=keys.ArrowLeft||keys.KeyA,mR=keys.ArrowRight||keys.KeyD,j=pressed.ShiftLeft||pressed.Space||pressed.KeyZ||pressed.ArrowUp;
+    P.vx=mL?-ch.sp:mR?ch.sp:0;if(mL)P.dir=-1;if(mR)P.dir=1;
+    if(j&&(P.onG||P.jLeft>0)){P.vy=P.onG?-ch.j1:-ch.j2;if(!P.onG)P.jLeft--;P.onG=false;tone(440,.08,'square',.04,620)}
+    moveP(P,plats);P.af++;
+    for(const pd of peds)if(hit(P,pd)&&(pressed.ArrowDown||pressed.KeyE||j)){save.charIdx=pd.ci;persist()}
+    for(const pt of portals)if(hit(P,pt)){if(pt.sw){isEX=!isEX;buildHub();tone(isEX?180:520,.25,'sawtooth',.08);break}else{startStage(pt.idx,isEX);break}}
+  }else if(scene==='STAGE'){
+    if(P.dead){P.dTimer++;updParts();if(P.dTimer>=42||pressed.KeyR)startStage(stIdx,isEX);clearP();return}
+    stFrame++;stTime+=1/60;
+    if(stTime>=stDur){if(isEX)save.clearedE[stIdx]=1;else{save.clearedN[stIdx]=1;if(stIdx===4)save.exUnlocked=1}persist();scene='CLEAR';clearP();return}
+    let mL=keys.ArrowLeft||keys.KeyA,mR=keys.ArrowRight||keys.KeyD,j=pressed.ShiftLeft||keys.Space||pressed.KeyZ||pressed.ArrowUp;
+    if(tas){const [dx,,jmp]=calcTAS();mL=dx<0;mR=dx>0;j=!!jmp}else tasGoal=null;
+    P.vx=mL?-ch.sp:mR?ch.sp:0;if(mL)P.dir=-1;if(mR)P.dir=1;
+    if(j){if(P.swim){P.vy=-ch.j1*.72;tone(360,.07,'sine',.03,520)}else if(P.onG){P.vy=-ch.j1;P.onG=false;P.jLeft=1;tone(460,.08,'square',.04,660)}else if(P.jLeft>0){P.vy=-ch.j2;P.jLeft--;tone(580,.08,'square',.04,820)}}
+    moveP(P,plats);P.af++;runScript(stFrame);
+    const core={x:P.x+5,y:P.y+6,w:8,h:12};
+    for(let i=bullets.length-1;i>=0;i--){
+      const b=bullets[i];b.age++;b.x+=b.vx+(b.wave?Math.cos(b.age*.09)*b.wave:0);b.y+=b.vy;b.rot+=b.rotSpd;
+      if(b.age>900||b.x<-80||b.x>W+80||b.y<-80||b.y>H+80){bullets.splice(i,1);continue}
+      const ok=b.shape==='bar'?hit(core,{x:b.x-b.w*.45,y:b.y-b.h*.42,w:b.w*.9,h:b.h*.84}):Math.hypot(core.x+4-b.x,core.y+6-b.y)<b.r*.78+4;
+      if(ok){killP();break}
+    }
+    for(let i=lasers.length-1;i>=0;i--){const l=lasers[i];l.t++;if(l.t>l.wf&&l.t<=l.wf+l.af&&distSeg(core.x+4,core.y+6,l.x1,l.y1,l.x2,l.y2)<l.w*.42+4){killP();break}if(l.t>l.wf+l.af)lasers.splice(i,1)}
+    for(let i=guides.length-1;i>=0;i--)if(++guides[i].age>=guides[i].life)guides.splice(i,1);
+    updParts();
+  }else if(scene==='CLEAR'&&(pressed.Enter||pressed.Space||pressed.ShiftLeft))enterHub();
+  clearP();
+}
+function updParts(){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.12;if(--p.life<=0)parts.splice(i,1)}}
+
+// 描画
+function drawChar(x,y,ci,dir,af,swim){
+  ctx.save();ctx.translate(x+9,y+12+Math.sin(af*.25)*1.5);ctx.scale(dir,1);
+  if(ci===0){ctx.fillStyle='#dc2626';ctx.fillRect(-10,-4,7,13);ctx.fillStyle='#3b82f6';ctx.fillRect(-5,-2,10,12)}
+  else if(ci===1){ctx.fillStyle='#ec4899';ctx.fillRect(-6,-2,12,12);ctx.fillStyle='#facc15';ctx.fillRect(-7,-13,5,3)}
+  else{ctx.fillStyle='#475569';ctx.fillRect(-11,3,7,4);ctx.fillStyle='#64748b';ctx.fillRect(-6,-3,12,13);ctx.fillStyle='#ef4444';ctx.fillRect(-6,-3,12,3)}
+  ctx.fillStyle='#fde68a';ctx.fillRect(-5,-11,10,9);ctx.fillStyle='#111';ctx.fillRect(1,-8,2,3);
+  if(swim){ctx.strokeStyle='rgba(186,230,253,.7)';ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.stroke()}
+  ctx.restore();
+}
+function drawBullet(b){
+  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.fillStyle=b.color;ctx.strokeStyle=b.rim;ctx.lineWidth=1.6;
+  if(b.shape==='circle'){ctx.beginPath();ctx.arc(0,0,b.r,0,Math.PI*2);ctx.fill();ctx.stroke()}
+  else if(b.shape==='needle'){ctx.beginPath();ctx.moveTo(b.r*1.9,0);ctx.lineTo(-b.r*1.3,-b.r*.65);ctx.lineTo(-b.r*1.3,b.r*.65);ctx.closePath();ctx.fill();ctx.stroke()}
+  else if(b.shape==='diamond'){ctx.beginPath();ctx.moveTo(0,-b.r*1.3);ctx.lineTo(b.r*1.1,0);ctx.lineTo(0,b.r*1.3);ctx.lineTo(-b.r*1.1,0);ctx.closePath();ctx.fill();ctx.stroke()}
+  else if(b.shape==='star'){ctx.beginPath();for(let i=0;i<10;i++){const rad=i%2?b.r*.55:b.r*1.35,a=Math.PI*i/5;i?ctx.lineTo(Math.cos(a)*rad,Math.sin(a)*rad):ctx.moveTo(Math.cos(a)*rad,Math.sin(a)*rad)}ctx.closePath();ctx.fill();ctx.stroke()}
+  else if(b.shape==='bar'){ctx.fillRect(-b.w/2,-b.h/2,b.w,b.h);ctx.strokeRect(-b.w/2,-b.h/2,b.w,b.h)}
+  else if(b.shape==='ring'){ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,b.r,0,Math.PI*2);ctx.stroke()}
+  else{ctx.fillRect(-b.r,-b.r,b.r*2,b.r*2);ctx.strokeRect(-b.r,-b.r,b.r*2,b.r*2)}
+  ctx.restore();
+}
+function render(){
+  ctx.clearRect(0,0,W,H);
+  const g=ctx.createLinearGradient(0,0,0,H);
+  if(scene==='TITLE'){
+    g.addColorStop(0,'#7dd3fc');g.addColorStop(.65,'#e0f2fe');g.addColorStop(1,'#bbf7d0');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center';ctx.fillStyle='#0f172a';ctx.font='bold 40px sans-serif';ctx.fillText('I WANNA BE THE ENDURANCE',W/2,145);
+    ['START','CONTINUE'].forEach((t,i)=>{ctx.fillStyle=cursor===i?'#0f172a':'rgba(15,23,42,.45)';ctx.font='bold 25px sans-serif';ctx.fillText((cursor===i?'▶ ':'   ')+t,W/2,265+i*44)});
+    const ch=CHARS[save.charIdx];
+    ctx.fillStyle='rgba(255,255,255,.82)';ctx.fillRect(W/2-180,368,360,92);ctx.strokeStyle='#0284c7';ctx.strokeRect(W/2-180,368,360,92);
+    ctx.fillStyle='#0f172a';ctx.font='bold 16px sans-serif';ctx.fillText(`◀  ${ch.name} (${ch.desc})  ▶`,W/2,396);
+    drawChar(W/2-9,418,save.charIdx,1,(performance.now()/16)|0,0);
+  }else if(scene==='HUB'){
+    g.addColorStop(0,isEX?'#450a0a':'#60a5fa');g.addColorStop(1,isEX?'#1c0404':'#86efac');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    for(const pl of plats){ctx.fillStyle=isEX?'#7f1d1d':'#15803d';ctx.fillRect(pl.x,pl.y,pl.w,pl.h)}
+    for(const pd of peds){ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(pd.x,pd.y,pd.w,pd.h);drawChar(pd.x+7,pd.y-24,pd.ci,1,0,0)}
+    for(const pt of portals){ctx.strokeStyle=pt.sw?'#facc15':isEX?'#f87171':'#3b82f6';ctx.lineWidth=2.5;ctx.strokeRect(pt.x,pt.y,pt.w,pt.h);ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(pt.lbl+(pt.clr?'★':''),pt.x+pt.w/2,pt.y-8)}
+    drawChar(P.x,P.y,save.charIdx,P.dir,P.af,0);
+    ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.fillText(`${isEX?'EXTRA HUB':'HUB'} | ${CHARS[save.charIdx].name} | DEATHS:${save.deaths}`,20,32);
+  }else{
+    const s=STAGES[stIdx];
+    const pal=[['#38bdf8','#bbf7d0'],['#bae6fd','#f8fafc'],['#0369a1','#082f49'],['#1e1b4b','#090d16'],['#18181b','#311042']][stIdx];
+    g.addColorStop(0,isEX?'#3f0710':pal[0]);g.addColorStop(1,isEX?'#0a0103':pal[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    for(const gd of guides){ctx.fillStyle='rgba(250,204,21,.16)';ctx.fillRect(gd.x,gd.y,gd.w,gd.h);ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText(gd.txt,gd.x+gd.w/2,gd.y+gd.h/2)}
+    for(const pl of plats)if(pl.st!=='b'){ctx.fillStyle=pl.st==='w'&&((waterTimer/6|0)%2)?'rgba(248,113,113,.5)':(isEX?'#7f1d1d':'#334155');ctx.fillRect(pl.x,pl.y,pl.w,pl.h)}
+    ctx.fillStyle=isEX?'#ef4444':'#facc15';ctx.beginPath();ctx.arc(s.boss[0],s.boss[1],22,0,Math.PI*2);ctx.fill();
+    for(const l of lasers){ctx.strokeStyle=l.color;if(l.t<=l.wf){ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(l.x1,l.y1);ctx.lineTo(l.x2,l.y2);ctx.stroke();ctx.setLineDash([])}else{ctx.lineWidth=l.w;ctx.beginPath();ctx.moveTo(l.x1,l.y1);ctx.lineTo(l.x2,l.y2);ctx.stroke()}}
+    for(const b of bullets)drawBullet(b);
+    if(tas&&tasGoal){ctx.strokeStyle='#4ade80';ctx.beginPath();ctx.arc(tasGoal.x,tasGoal.y,11,0,Math.PI*2);ctx.stroke()}
+    if(!P.dead)drawChar(P.x,P.y,save.charIdx,P.dir,P.af,P.swim);
+    for(const pt of parts){ctx.fillStyle=pt.color;ctx.fillRect(pt.x-2,pt.y-2,4,4)}
+    const rem=Math.max(0,stDur-stTime);
+    ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(18,12,420,14);ctx.fillStyle=isEX?'#ef4444':'#38bdf8';ctx.fillRect(18,12,420*(stTime/stDur),14);
+    ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 14px sans-serif';ctx.fillText(`${isEX?`EX-${stIdx+1}`:s.name}  ${rem.toFixed(1)}s`,18,44);
+    if(scene==='CLEAR'){ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#facc15';ctx.font='bold 42px sans-serif';ctx.fillText('STAGE CLEAR!',W/2,H/2-10);ctx.fillStyle='#fff';ctx.font='18px sans-serif';ctx.fillText(!isEX&&stIdx===4?'SECRET EXTRA UNLOCKED!':'Tap / Enter -> HUB',W/2,H/2+32)}
   }
-  function createNewSave() {
-    saveData = { cleared: [false, false, false, false, false], deaths: 0 };
-    writeSave();
-  }
-
-  // ==========================================
-  // ワープ用4枚ドット絵アニメーション
-  // ==========================================
-  const WARP_PATTERNS = [
-    ['....WWWWW.......','...WGGGGGGW.....','..WGLLLLLLGW....','..WGLLLLLLGW.W..','.WGLLDDDDLLGW.W.','.WGLLDDDDLLGW..W','.WGLDDDDDDLGW..W','.WGLDDDDDDLGW.W.','.WGLDDDDDDLGWW..','.WGLLDDDDLLGW...','..WGLLLLLLGW....','.WWGGGGGGGGWW...','WGGGGGGGGGGGGW..','WGGGGGGGGGGWW...','.WWWWWWWWWW.....','................'],
-    ['....WWWWWW......','...WGGGGGGGW....','..WGLLLLLLLGW...','..WGLLLDDLLGW...','.WGLLDDDDDLLGW..','.WGLDDDDDDDLGW..','.WGLDDDDDDDLGW..','.WGLDDDDDDDLGW..','.WGLLDDDDDLLGW..','..WGLLLDDLLGW...','..WGLLLLLLLGW...','.WWGGGGGGGGGW...','.WGGGGGGGGGGW...','..WWWWWWWWWW....','................','................'],
-    ['....WWWWW.......','...WGGGGGGW.....','..WGLLLLLLGW....','.WGLLWWWWLLGW...','.WGLWDDDDWLGW...','WGLLWDDDDWLLGW..','WGLLWDDDDWLLGW..','WGLLWDDDDWLLGW..','.WGLWDDDDWLGW...','.WGLLWWWWLLGW...','..WGLLLLLLGW....','.WWGGGGGGGGWW...','WGGGGGGGGGGGW...','.WWWWWWWWWW.....','................','................'],
-    ['....WWWWW.......','...WGGGGGGW.....','..WGLLLLLLGW....','.WGLLWWWWLLGW...','.WGLWLLLLWLGW...','WGLLWLDDLWLLGW..','WGLLWLDDLWLLGW..','WGLLWLLLLWLLGW..','.WGLWLLLLWLGW...','.WGLLWWWWLLGW...','..WGLLLLLLGW....','.WWGGGGGGGGWW...','WGGGGGGGGGGGW...','.WWWWWWWWWW.....','................','................']
-  ];
-  const makeSprites = (pal) => WARP_PATTERNS.map(grid => {
-    const c = document.createElement('canvas'); c.width = c.height = 16;
-    const g = c.getContext('2d');
-    grid.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
-    return c;
-  });
-  const warpSprites = {
-    active: makeSprites({ W: '#e0fbfc', L: '#90e0ef', G: '#00b4d8', D: '#03045e' }),
-    final:  makeSprites({ W: '#ffe5ec', L: '#ff758f', G: '#d90429', D: '#2b0510' }),
-    locked: makeSprites({ W: '#adb5bd', L: '#6c757d', G: '#495057', D: '#212529' }),
-    retHub: makeSprites({ W: '#d8f3dc', L: '#74c69d', G: '#2d6a4f', D: '#081c15' })
-  };
-
-  // ==========================================
-  // Web Audio 音楽エンジン（ステージ選択用 + 草原ステージ用）
-  // ==========================================
-  class SoundEngine {
-    constructor() {
-      this.ctx = null;
-      this.timer = null;
-      this.goTimers = [];
-      this.step = 0;
-    }
-    init() {
-      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (this.ctx.state === 'suspended') this.ctx.resume();
-    }
-    tone(freq, type, dur, vol = 0.14, slide = null) {
-      if (settings.sound !== 'on' || !freq) return;
-      this.init();
-      const now = this.ctx.currentTime;
-      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-      o.type = type; o.frequency.setValueAtTime(freq, now);
-      if (slide) o.frequency.exponentialRampToValueAtTime(slide, now + dur);
-      g.gain.setValueAtTime(vol, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      o.connect(g); g.connect(this.ctx.destination);
-      o.start(now); o.stop(now + dur);
-    }
-    playJump(dbl) { this.tone(dbl ? 420 : 280, 'square', 0.1, 0.11, dbl ? 760 : 540); }
-    playWarp() { this.tone(330, 'triangle', 0.25, 0.16, 880); }
-    playClear() { [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => this.tone(n, 'square', 0.22, 0.14), i * 110)); }
-    playDeath() {
-      [520, 440, 360, 280, 180].forEach((f, i) => setTimeout(() => this.tone(f, 'sawtooth', 0.11, 0.16, f * 0.6), i * 42));
-    }
-    playGameOverBGM() {
-      this.stopAll();
-      if (settings.sound !== 'on') return;
-      [{ f: 392, t: 0, d: 0.22 }, { f: 370, t: 230, d: 0.22 }, { f: 349.2, t: 460, d: 0.22 }, { f: 329.6, t: 690, d: 0.55 }, { f: 261.6, t: 1050, d: 0.85 }]
-        .forEach(n => this.goTimers.push(setTimeout(() => this.tone(n.f, 'triangle', n.d, 0.17, n.f * 0.96), n.t)));
-    }
-    stopAll() {
-      if (this.timer) { clearInterval(this.timer); this.timer = null; }
-      this.goTimers.forEach(id => clearTimeout(id));
-      this.goTimers = [];
-    }
-
-    // ステージ選択画面（山ハブ）用：クロノア風 幻想ワルツ・ミディアムBGM (BPM 118)
-    startHubBGM() {
-      this.stopAll(); this.init(); this.step = 0;
-      const stepMs = (60 / 118 / 3) * 1000; // 3拍子(6/8拍子)の心地よいリズム
-      const lead = [
-        659.25, 0, 587.33, 523.25, 0, 493.88,  523.25, 0, 659.25, 783.99, 0, 0,
-        880.00, 0, 783.99, 659.25, 0, 587.33,  523.25, 0, 587.33, 493.88, 0, 0
-      ];
-      const bass = [
-        130.81, 0, 196.00, 261.63, 0, 196.00,  110.00, 0, 164.81, 220.00, 0, 164.81,
-        87.31,  0, 130.81, 174.61, 0, 130.81,  98.00,  0, 146.83, 196.00, 0, 146.83
-      ];
-      const tick = () => {
-        const i = this.step % 24;
-        if (settings.sound === 'on') {
-          this.tone(lead[i], 'sine', 0.34, 0.11);
-          this.tone(bass[i], 'triangle', 0.24, 0.09);
-        }
-        this.step++;
-      };
-      tick();
-      this.timer = setInterval(tick, stepMs);
-    }
-
-    // 第1ステージ用：草原テーマの爽やかアップテンポBGM (BPM 132)
-    startMeadowBGM(onStep) {
-      this.stopAll(); this.init(); this.step = 0;
-      const stepMs = (60 / 132 / 4) * 1000;
-      // Cメジャー〜Gメジャーの明るく風を感じるメロディ
-      const bass = [
-        130.81, 0, 196.00, 130.81,  146.83, 0, 220.00, 146.83,
-        164.81, 0, 246.94, 164.81,  174.61, 196.00, 220.00, 246.94
-      ];
-      const leadA = [
-        523.25, 0, 659.25, 783.99,  880.00, 0, 783.99, 659.25,
-        587.33, 0, 659.25, 523.25,  493.88, 0, 587.33, 0
-      ];
-      const leadB = [
-        783.99, 0, 880.00, 1046.5,  987.77, 0, 783.99, 659.25,
-        880.00, 0, 783.99, 659.25,  587.33, 659.25, 783.99, 0
-      ];
-      const tick = () => {
-        const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
-        if (settings.sound === 'on') {
-          this.tone(bass[idx], 'triangle', 0.12, 0.12);
-          if (idx % 4 === 0) this.tone(140, 'sine', 0.07, 0.16, 48);
-          else if (idx % 2 === 0) this.tone(1600, 'sine', 0.02, 0.025);
-          const mel = (bar % 8 >= 4) ? leadB : leadA;
-          this.tone(mel[idx], 'triangle', 0.18, 0.12);
-          if (idx % 4 === 0) this.tone(mel[idx] * 0.5, 'sine', 0.22, 0.06);
-        }
-        if (onStep) onStep(s, bar, idx);
-        this.step++;
-      };
-      tick();
-      this.timer = setInterval(tick, stepMs);
-    }
-  }
-  const audio = new SoundEngine();
-
-  // ==========================================
-  // 入力管理（左右スライド追従タッチパッド対応）
-  // ==========================================
-  const input = { left: false, right: false, jumpPressed: false, jumpHeld: false, retryPressed: false };
-  const touchFlags = { left: false, right: false };
-
-  window.addEventListener('keydown', (e) => {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
-    if (['ArrowUp', 'KeyW', 'ShiftLeft', 'ShiftRight', 'KeyZ', 'Space'].includes(e.code)) {
-      if (!input.jumpHeld) input.jumpPressed = true;
-      input.jumpHeld = true;
-    }
-    if (e.code === 'KeyR') input.retryPressed = true;
-    if (e.code === 'Escape' && gameState.scene !== 'TITLE') openSettingsModal();
-  });
-  window.addEventListener('keyup', (e) => {
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
-    if (['ArrowUp', 'KeyW', 'ShiftLeft', 'ShiftRight', 'KeyZ', 'Space'].includes(e.code)) input.jumpHeld = false;
-  });
-
-  // 左右移動パッド：指が上下左右に少しズレたりボタン間を滑っても抜けずに追従
-  const movePad = document.getElementById('move-pad');
-  const btnL = document.getElementById('t-left');
-  const btnR = document.getElementById('t-right');
-
-  function updateMovePadFromTouches(touchList) {
-    let wantL = false, wantR = false;
-    const rectL = btnL.getBoundingClientRect();
-    const rectR = btnR.getBoundingClientRect();
-    const midX = (rectL.right + rectR.left) / 2;
-    const padRect = movePad.getBoundingClientRect();
-
-    for (let i = 0; i < touchList.length; i++) {
-      const t = touchList[i];
-      if (t.clientX >= padRect.left - 35 && t.clientX <= padRect.right + 35 &&
-          t.clientY >= padRect.top - 45 && t.clientY <= padRect.bottom + 45) {
-        if (t.clientX < midX) wantL = true;
-        else wantR = true;
-      }
-    }
-    touchFlags.left = wantL;
-    touchFlags.right = wantR;
-    btnL.classList.toggle('pressed', wantL);
-    btnR.classList.toggle('pressed', wantR);
-  }
-
-  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(ev => {
-    movePad.addEventListener(ev, (e) => {
-      e.preventDefault();
-      updateMovePadFromTouches(e.touches);
-    }, { passive: false });
-  });
-
-  // PCマウスで画面内ボタンをクリックした場合のフォールバック
-  btnL.addEventListener('mousedown', () => { touchFlags.left = true; btnL.classList.add('pressed'); });
-  btnR.addEventListener('mousedown', () => { touchFlags.right = true; btnR.classList.add('pressed'); });
-  window.addEventListener('mouseup', () => {
-    touchFlags.left = false; touchFlags.right = false;
-    btnL.classList.remove('pressed'); btnR.classList.remove('pressed');
-  });
-
-  function bindSimpleTouch(el, onDown, onUp) {
-    const start = (e) => { e.preventDefault(); el.classList.add('pressed'); onDown(); };
-    const end = (e) => { e.preventDefault(); el.classList.remove('pressed'); if (onUp) onUp(); };
-    el.addEventListener('touchstart', start, { passive: false });
-    el.addEventListener('touchend', end, { passive: false });
-    el.addEventListener('touchcancel', end, { passive: false });
-    el.addEventListener('mousedown', start);
-    el.addEventListener('mouseup', end);
-    el.addEventListener('mouseleave', end);
-  }
-  bindSimpleTouch(document.getElementById('t-jump'), () => { if (!input.jumpHeld) input.jumpPressed = true; input.jumpHeld = true; }, () => { input.jumpHeld = false; });
-  bindSimpleTouch(document.getElementById('btn-retry-touch'), () => { input.retryPressed = true; }, null);
-
-  function applyTouchLayout() {
-    const container = document.getElementById('touch-controls');
-    const actionCluster = document.getElementById('cluster-action');
-    const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-    const show = (gameState.scene !== 'TITLE') && (settings.touchVisible === 'on' || (settings.touchVisible === 'auto' && isTouch));
-    container.classList.toggle('hidden', !show);
-
-    if (settings.btnSide === 'standard') {
-      movePad.style.left = '22px'; movePad.style.right = 'auto';
-      actionCluster.style.right = '24px'; actionCluster.style.left = 'auto';
-    } else {
-      actionCluster.style.left = '24px'; actionCluster.style.right = 'auto';
-      movePad.style.right = '22px'; movePad.style.left = 'auto';
-    }
-    const vCss = settings.btnVpos === 'middle' ? { top: '50%', bottom: 'auto' }
-               : settings.btnVpos === 'top' ? { top: '76px', bottom: 'auto' }
-               : { top: 'auto', bottom: '22px' };
-    Object.assign(movePad.style, vCss);
-    Object.assign(actionCluster.style, vCss);
-  }
-
-  // ==========================================
-  // ゲーム状態・ステージ・弾幕パターン
-  // ==========================================
-  const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
-  const gameState = { scene: 'TITLE', paused: false, shakeTimer: 0, flashAlpha: 0 };
-
-  const player = {
-    x: 100, y: 500, vx: 0, vy: 0, facing: 1,
-    grounded: false, jumpsLeft: 2, alive: true, animFrame: 0,
-    hitRadius: 4.5, visualW: 24, visualH: 30
-  };
-
-  let particles = [], bullets = [], platforms = [], warps = [];
-
-  const stage1 = {
-    duration: 40.0, // 改善案：時間は40秒のまま
-    timer: 40.0,
-    cleared: false,
-    returnWarp: { x: W / 2, y: H / 2, r: 42 },
-    bossX: W / 2, bossY: 130,
-    bossPulse: 0, beatFlash: 0
-  };
-
-  function spawnParticles(x, y, color, count = 20, speed = 6) {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * speed;
-      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, decay: 0.02 + Math.random() * 0.02, size: 3 + Math.random() * 4, color });
-    }
-  }
-
-  function killPlayer() {
-    if (!player.alive || devState.godMode) return;
-    player.alive = false;
-    audio.playDeath();
-    audio.playGameOverBGM();
-    gameState.shakeTimer = 18;
-    gameState.flashAlpha = 0.65;
-    spawnParticles(player.x, player.y, '#ff2a4b', 40, 9);
-    if (saveData) { saveData.deaths++; writeSave(); updateHUD(); }
-  }
-
-  // ==========================================
-  // ステージ選択画面（山テーマ＋3つの空中足場）
-  // ==========================================
-  function enterHub() {
-    gameState.scene = 'HUB';
-    bullets = []; particles = [];
-    audio.startHubBGM();
-
-    // 改善案：ステージ選択のステージを山にして、3つの空中足場（左・右・中央上段）を配置
-    platforms = [
-      { x: 0, y: 630, w: W, h: 90, type: 'mtn_ground' },
-      { x: 0, y: 0, w: W, h: 26, type: 'mtn_wall' },
-      { x: 0, y: 0, w: 26, h: H, type: 'mtn_wall' },
-      { x: W - 26, y: 0, w: 26, h: H, type: 'mtn_wall' },
-
-      // 3つの空中足場
-      { x: 310, y: 495, w: 210, h: 20, type: 'mtn_plat' }, // 空中足場1（左）
-      { x: 760, y: 495, w: 210, h: 20, type: 'mtn_plat' }, // 空中足場2（右）
-      { x: 515, y: 345, w: 250, h: 22, type: 'mtn_plat' }  // 空中足場3（中央上段・Final用）
-    ];
-
-    const all4 = saveData && saveData.cleared[0] && saveData.cleared[1] && saveData.cleared[2] && saveData.cleared[3];
-    warps = [
-      { id: 0, x: 185, y: 582, r: 34, locked: false, cleared: saveData ? saveData.cleared[0] : false, kind: 'active' },
-      { id: 1, x: 475, y: 582, r: 34, locked: !devState.unlockChains, cleared: saveData ? saveData.cleared[1] : false, kind: 'locked' },
-      { id: 2, x: 805, y: 582, r: 34, locked: !devState.unlockChains, cleared: saveData ? saveData.cleared[2] : false, kind: 'locked' },
-      { id: 3, x: 1095, y: 582, r: 34, locked: !devState.unlockChains, cleared: saveData ? saveData.cleared[3] : false, kind: 'locked' },
-      { id: 4, x: 640, y: 292, r: 38, locked: !devState.unlockChains && !all4, cleared: saveData ? saveData.cleared[4] : false, kind: 'final' }
-    ];
-
-    player.x = 76; player.y = 630 - player.visualH / 2;
-    player.vx = 0; player.vy = 0; player.alive = true; player.jumpsLeft = 2;
-    updateHUD(); applyTouchLayout();
-  }
-
-  // ==========================================
-  // 第1ステージ（草原テーマ・40秒・全8種類の弾幕パターン）
-  // ==========================================
-  function enterStage1() {
-    gameState.scene = 'STAGE_1';
-    bullets = []; particles = [];
-    stage1.timer = stage1.duration;
-    stage1.cleared = false;
-    stage1.bossPulse = 0; stage1.beatFlash = 0;
-
-    platforms = [
-      { x: 0, y: 640, w: W, h: 80, type: 'grass_ground' },
-      { x: 0, y: 0, w: W, h: 24, type: 'grass_wall' },
-      { x: 0, y: 0, w: 24, h: H, type: 'grass_wall' },
-      { x: W - 24, y: 0, w: 24, h: H, type: 'grass_wall' },
-      { x: 260, y: 500, w: 180, h: 16, type: 'grass_plat' },
-      { x: 840, y: 500, w: 180, h: 16, type: 'grass_plat' },
-      { x: 550, y: 400, w: 180, h: 16, type: 'grass_plat' }
-    ];
-
-    player.x = W / 2; player.y = 640 - player.visualH / 2;
-    player.vx = 0; player.vy = 0; player.alive = true; player.jumpsLeft = 2;
-    updateHUD(); applyTouchLayout();
-
-    audio.startMeadowBGM((step, bar, idx) => {
-      if (gameState.scene !== 'STAGE_1' || !player.alive || stage1.cleared || gameState.paused) return;
-      if (idx % 4 === 0) {
-        stage1.bossPulse = 1.0;
-        stage1.beatFlash = 0.2;
-        spawnMeadowPatterns(bar, idx / 4);
-      }
-    });
-  }
-
-  // 全8種類のバラエティ豊かな草原弾幕パターン（約2.5小節ごとに次々変化）
-  function spawnMeadowPatterns(bar, beat) {
-    const bx = stage1.bossX, by = stage1.bossY;
-    const pat = Math.floor(bar / 2) % 8;
-    const addB = (x, y, vx, vy, r, color, glow) => bullets.push({ x, y, vx, vy, r, color, glow });
-
-    switch (pat) {
-      case 0: { // 1. 草原の花びらリング（交互に開く8方向）
-        const n = 8, off = (beat % 2) * (Math.PI / n);
-        for (let i = 0; i < n; i++) {
-          const a = (Math.PI * 2 / n) * i + off;
-          addB(bx, by, Math.cos(a) * 3.1, Math.sin(a) * 3.1, 7, '#ff4d6d', '#ffccd5');
-        }
-        break;
-      }
-      case 1: { // 2. 木漏れ日のしずく（上空3点からゆったり落下＋自機狙い単発）
-        for (let k = 0; k < 3; k++) {
-          const dx = 180 + ((bar * 170 + beat * 260 + k * 340) % (W - 360));
-          addB(dx, 36, Math.sin(beat + k) * 0.6, 3.1, 7.5, '#0096c7', '#90e0ef');
-        }
-        if (beat === 0) {
-          const a = Math.atan2(player.y - by, player.x - bx);
-          addB(bx, by, Math.cos(a) * 3.7, Math.sin(a) * 3.7, 7, '#ffd166', '#fff3b0');
-        }
-        break;
-      }
-      case 2: { // 3. そよ風ツインスパイラル（2方向から回転発射）
-        const base = bar * 0.7 + beat * 0.38;
-        for (let arm = 0; arm < 4; arm++) {
-          const a = base + (Math.PI / 2) * arm;
-          addB(bx, by, Math.cos(a) * 3.4, Math.sin(a) * 3.4, 7, '#52b788', '#b7e4c7');
-        }
-        break;
-      }
-      case 3: { // 4. 扇状3wayステップ（左右に振りながら3way）
-        const swing = Math.sin(bar + beat * 0.8) * 0.45 + Math.PI / 2;
-        for (let i = -1; i <= 1; i++) {
-          const a = swing + i * 0.28;
-          addB(bx, by, Math.cos(a) * 3.6, Math.sin(a) * 3.6, 7, '#f77f00', '#fcbf49');
-        }
-        break;
-      }
-      case 4: { // 5. 大地の低空リズム弾（左右から交互に転がる＋上空6方向）
-        const fromL = (beat % 2 === 0);
-        addB(fromL ? 36 : W - 36, 622, fromL ? 4.1 : -4.1, 0, 8, '#fb8500', '#ffb703');
-        if (beat % 2 === 0) {
-          for (let i = 0; i < 6; i++) {
-            const a = (Math.PI * 2 / 6) * i + bar * 0.3;
-            addB(bx, by, Math.cos(a) * 2.9, Math.sin(a) * 2.9, 6.5, '#ff758f', '#ffe5ec');
-          }
-        }
-        break;
-      }
-      case 5: { // 6. 交差クロスウェーブ（左右2つの発射点から斜めに交差）
-        const dir = (beat % 2 === 0) ? 1 : -1;
-        for (let i = -1; i <= 1; i++) {
-          const a = Math.PI / 2 + dir * 0.32 + i * 0.24;
-          addB(bx - 120, by, Math.cos(a) * 3.4, Math.sin(a) * 3.4, 7, '#4361ee', '#4cc9f0');
-          addB(bx + 120, by, Math.cos(Math.PI - a) * 3.4, Math.sin(Math.PI - a) * 3.4, 7, '#7209b7', '#e0aaff');
-        }
-        break;
-      }
-      case 6: { // 7. 花冠ダブルリング（速度の違う2重の輪）
-        const n = 7, off = beat * 0.25;
-        for (let i = 0; i < n; i++) {
-          const a = (Math.PI * 2 / n) * i + off;
-          addB(bx, by, Math.cos(a) * 3.8, Math.sin(a) * 3.8, 7, '#e63946', '#ffccd5');
-          addB(bx, by, Math.cos(a + 0.22) * 2.6, Math.sin(a + 0.22) * 2.6, 6.5, '#ffd166', '#ffffff');
-        }
-        break;
-      }
-      case 7: { // 8. クライマックス・シンフォニー（10方向リング＋緩やかな自機狙い）
-        const n = 10, off = beat * 0.18;
-        for (let i = 0; i < n; i++) {
-          const a = (Math.PI * 2 / n) * i + off;
-          addB(bx, by, Math.cos(a) * 3.3, Math.sin(a) * 3.3, 7, '#ff006e', '#ffbe0b');
-        }
-        if (beat === 1 || beat === 3) {
-          const aim = Math.atan2(player.y - by, player.x - bx);
-          addB(bx, by, Math.cos(aim) * 4.1, Math.sin(aim) * 4.1, 7.5, '#ffffff', '#ffd166');
-        }
-        break;
-      }
-    }
-  }
-
-  // ==========================================
-  // TASモード：完全未来予測・絶対無被弾AI
-  // ==========================================
-  function computeTasInput() {
-    if (gameState.scene !== 'STAGE_1' || !player.alive || stage1.cleared) {
-      return { moveLeft: false, moveRight: false, wantJump: false };
-    }
-
-    // 7通りの行動候補（左右移動 × ジャンプ有無）を34フレーム先まで物理シミュレートし、被弾ゼロの最良ルートを選ぶ
-    const actions = [
-      { l: false, r: false, j: false, cost: 0.0 },
-      { l: true,  r: false, j: false, cost: 0.2 },
-      { l: false, r: true,  j: false, cost: 0.2 },
-      { l: false, r: false, j: true,  cost: 1.4 },
-      { l: true,  r: false, j: true,  cost: 1.6 },
-      { l: false, r: true,  j: true,  cost: 1.6 }
-    ];
-
-    const horizon = 34;
-    let bestAct = actions[0];
-    let bestScore = -Infinity;
-
-    for (const act of actions) {
-      // ジャンプ不可状態ならジャンプ候補はスキップ
-      if (act.j && !player.grounded && player.jumpsLeft <= 0) continue;
-
-      let sx = player.x, sy = player.y;
-      let svx = act.l ? -4.6 : (act.r ? 4.6 : 0);
-      let svy = player.vy;
-      if (act.j) svy = player.grounded ? -10.2 : -9.2;
-
-      let minClearance = Infinity;
-      let hit = false;
-
-      for (let t = 1; t <= horizon; t++) {
-        // プレイヤー1フレーム予測
-        if (t > 1) {
-          // 1手目以降は惰性減速または中央寄り制御
-          svx *= 0.85;
-        }
-        svy = Math.min(svy + 0.46, 11.5);
-        sx = Math.max(36, Math.min(W - 36, sx + svx));
-        sy += svy;
-        if (sy > 640 - 15) { sy = 640 - 15; svy = 0; }
-        if (sy < 38) { sy = 38; svy = 0; }
-
-        // 全弾の t フレーム後の位置との距離チェック
-        for (let i = 0; i < bullets.length; i++) {
-          const b = bullets[i];
-          const bx = b.x + b.vx * t;
-          const by = b.y + b.vy * t;
-          const safeDist = player.hitRadius + b.r * 0.78 + 9; // 十分な安全マージン
-          const dist = Math.hypot(sx - bx, sy - by) - safeDist;
-          if (dist < minClearance) minClearance = dist;
-          if (dist <= 0) { hit = true; break; }
-        }
-        if (hit) break;
-      }
-
-      // 評価スコア：被弾しないことを最優先し、弾との余裕距離を最大化＋中央付近を好む
-      const centerBonus = -Math.abs(sx - W / 2) * 0.04;
-      const groundBonus = (sy > 560) ? 4 : 0;
-      const score = (hit ? -100000 : 0) + Math.min(minClearance, 90) * 12 + centerBonus + groundBonus - act.cost;
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestAct = act;
-      }
-    }
-
-    return { moveLeft: bestAct.l, moveRight: bestAct.r, wantJump: bestAct.j };
-  }
-
-  // ==========================================
-  // 物理更新ループ
-  // ==========================================
-  function updatePlayer() {
-    if (!player.alive) {
-      if (input.retryPressed) {
-        input.retryPressed = false;
-        if (gameState.scene === 'STAGE_1') enterStage1();
-        else if (gameState.scene === 'HUB') enterHub();
-      }
-      return;
-    }
-    if (input.retryPressed) {
-      input.retryPressed = false;
-      if (gameState.scene === 'STAGE_1') { enterStage1(); return; }
-      if (gameState.scene === 'HUB') { enterHub(); return; }
-    }
-
-    let moveL = input.left || touchFlags.left;
-    let moveR = input.right || touchFlags.right;
-    let jumpTrig = input.jumpPressed;
-    let jumpHold = input.jumpHeld;
-
-    if (devState.tasMode) {
-      const tas = computeTasInput();
-      moveL = tas.moveLeft; moveR = tas.moveRight;
-      if (tas.wantJump) { jumpTrig = true; jumpHold = true; }
-    }
-
-    const moveSpeed = 4.6;
-    if (moveL && !moveR) { player.vx = -moveSpeed; player.facing = -1; player.animFrame += 0.25; }
-    else if (moveR && !moveL) { player.vx = moveSpeed; player.facing = 1; player.animFrame += 0.25; }
-    else { player.vx = 0; player.animFrame = 0; }
-
-    if (jumpTrig) {
-      if (player.grounded) {
-        player.vy = -10.2; player.grounded = false; player.jumpsLeft = 1;
-        audio.playJump(false);
-        spawnParticles(player.x, player.y + 15, '#ffffff', 6, 3);
-      } else if (player.jumpsLeft > 0) {
-        player.vy = -9.2; player.jumpsLeft--;
-        audio.playJump(true);
-        spawnParticles(player.x, player.y + 15, '#70e0ff', 10, 4);
-      }
-    }
-    input.jumpPressed = false;
-
-    if (!jumpHold && player.vy < -3.2) player.vy *= 0.62;
-    player.vy = Math.min(player.vy + 0.46, 11.5);
-
-    player.x += player.vx;
-    const hw = 10, hh = 15;
-    for (const p of platforms) {
-      if (p.type.endsWith('_plat')) continue;
-      if (player.x + hw > p.x && player.x - hw < p.x + p.w && player.y + hh > p.y && player.y - hh < p.y + p.h) {
-        if (player.vx > 0) player.x = p.x - hw;
-        if (player.vx < 0) player.x = p.x + p.w + hw;
-      }
-    }
-
-    const prevY = player.y;
-    player.y += player.vy;
-    player.grounded = false;
-    for (const p of platforms) {
-      if (!(player.x + hw > p.x && player.x - hw < p.x + p.w)) continue;
-      if (p.type.endsWith('_plat')) {
-        if (player.vy >= 0 && (prevY + hh) <= p.y + 4 && (player.y + hh) >= p.y) {
-          player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
-        }
-      } else {
-        if (player.vy >= 0 && (prevY + hh) <= p.y + 8 && (player.y + hh) >= p.y) {
-          player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
-        } else if (player.vy < 0 && (prevY - hh) >= (p.y + p.h - 8) && (player.y - hh) <= (p.y + p.h)) {
-          player.y = p.y + p.h + hh; player.vy = 0;
-        }
-      }
-    }
-  }
-
-  function updateHub() {
-    updatePlayer();
-    if (!player.alive) return;
-    for (const w of warps) {
-      if (Math.hypot(player.x - w.x, player.y - w.y) < w.r + 12) {
-        if (w.locked || w.cleared) continue;
-        audio.playWarp();
-        spawnParticles(w.x, w.y, '#06d6a0', 28, 8);
-        if (w.id === 0) { enterStage1(); return; }
-        alert(`STAGE ${w.id + 1} は現在制作中です！`);
-        player.x = 76; player.y = 630 - 15;
-      }
-    }
-  }
-
-  function updateStage1() {
-    updatePlayer();
-    if (stage1.bossPulse > 0) stage1.bossPulse = Math.max(0, stage1.bossPulse - 0.05);
-    if (stage1.beatFlash > 0) stage1.beatFlash = Math.max(0, stage1.beatFlash - 0.02);
-
-    for (let i = bullets.length - 1; i >= 0; i--) {
-      const b = bullets[i];
-      b.x += b.vx; b.y += b.vy;
-      if (b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { bullets.splice(i, 1); continue; }
-      if (player.alive && !stage1.cleared && Math.hypot(player.x - b.x, player.y - b.y) < player.hitRadius + b.r * 0.78) {
-        killPlayer();
-      }
-    }
-
-    if (player.alive && !stage1.cleared) {
-      stage1.timer -= 1 / 60;
-      if (stage1.timer <= 0) {
-        stage1.timer = 0; stage1.cleared = true; bullets = [];
-        audio.stopAll(); audio.playClear();
-        spawnParticles(stage1.returnWarp.x, stage1.returnWarp.y, '#74c69d', 55, 11);
-        if (saveData) { saveData.cleared[0] = true; writeSave(); }
-      }
-    }
-
-    if (stage1.cleared && player.alive) {
-      const rw = stage1.returnWarp;
-      if (Math.hypot(player.x - rw.x, player.y - rw.y) < rw.r + 18) {
-        audio.playWarp(); enterHub();
-      }
-    }
-  }
-
-  // ==========================================
-  // 描画関数群（山背景＋草原背景＋ワープ＋自機）
-  // ==========================================
-  function drawKid(x, y, facing, animFrame) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(facing, 1);
-    const bob = Math.sin(animFrame) * 1.5, stride = Math.sin(animFrame) * 4;
-    ctx.fillStyle = '#e63946';
-    ctx.beginPath(); ctx.moveTo(-4,-2); ctx.lineTo(-14-Math.abs(bob),4); ctx.lineTo(-11,10); ctx.lineTo(-2,5); ctx.fill();
-    ctx.fillStyle = '#3a86ff'; ctx.fillRect(-7, -2 + bob * 0.4, 14, 12);
-    ctx.fillStyle = '#8d5524'; ctx.fillRect(-6 + stride, 10, 5, 5); ctx.fillRect(1 - stride, 10, 5, 5);
-    ctx.fillStyle = '#ffcdb2'; ctx.fillRect(-8, -14 + bob * 0.4, 16, 13);
-    ctx.fillStyle = '#5c3a21'; ctx.fillRect(-9, -16 + bob * 0.4, 18, 5); ctx.fillRect(-9, -12 + bob * 0.4, 4, 7);
-    ctx.fillStyle = '#111'; ctx.fillRect(3, -10 + bob * 0.4, 2.5, 4);
-    ctx.restore();
-
-    if (settings.showHitbox) {
-      ctx.beginPath(); ctx.arc(x, y, player.hitRadius, 0, Math.PI * 2);
-      ctx.fillStyle = devState.godMode ? '#06d6a0' : '#ff1e42'; ctx.fill();
-      ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
-    }
-  }
-
-  function drawPlatforms() {
-    for (const p of platforms) {
-      if (p.type === 'grass_ground') {
-        ctx.fillStyle = '#5c3d2e'; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#40916c'; ctx.fillRect(p.x, p.y, p.w, 16);
-        ctx.fillStyle = '#74c69d'; ctx.fillRect(p.x, p.y, p.w, 5);
-      } else if (p.type === 'grass_wall') {
-        ctx.fillStyle = '#2d6a4f'; ctx.fillRect(p.x, p.y, p.w, p.h);
-      } else if (p.type === 'grass_plat') {
-        ctx.fillStyle = '#6f4e37'; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#52b788'; ctx.fillRect(p.x, p.y, p.w, 6);
-      } else if (p.type === 'mtn_ground') {
-        ctx.fillStyle = '#2b2d42'; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#5c677d'; ctx.fillRect(p.x, p.y, p.w, 12);
-        ctx.fillStyle = '#8d99ae'; ctx.fillRect(p.x, p.y, p.w, 4);
-      } else if (p.type === 'mtn_wall') {
-        ctx.fillStyle = '#1d2030'; ctx.fillRect(p.x, p.y, p.w, p.h);
-      } else if (p.type === 'mtn_plat') {
-        // 山の空中岩棚足場
-        ctx.fillStyle = '#4a4e69'; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#9a8c98'; ctx.fillRect(p.x, p.y, p.w, 5);
-        ctx.strokeStyle = '#22223b'; ctx.strokeRect(p.x, p.y, p.w, p.h);
-      }
-    }
-  }
-
-  function drawSpriteWarp(x, y, r, time, frames, locked, cleared) {
-    ctx.save(); ctx.translate(x, y);
-    if (cleared) ctx.globalAlpha = 0.32;
-    const sprite = frames[Math.floor(time * 9) % frames.length];
-    ctx.imageSmoothingEnabled = false;
-    const size = r * 2.15;
-    ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
-
-    if (locked) {
-      ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(-r*0.85,-r*0.85); ctx.lineTo(r*0.85,r*0.85); ctx.moveTo(r*0.85,-r*0.85); ctx.lineTo(-r*0.85,r*0.85); ctx.stroke();
-      ctx.fillStyle = '#ffd166'; ctx.fillRect(-10, -4, 20, 16);
-      ctx.strokeStyle = '#e9ecef'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, -5, 7, Math.PI, 0); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawMountainHub(time) {
-    // 幻想的な夕暮れ〜山頂の空グラデーション
-    const sky = ctx.createLinearGradient(0, 0, 0, 630);
-    sky.addColorStop(0, '#141e30');
-    sky.addColorStop(0.55, '#3b4d7a');
-    sky.addColorStop(1, '#8d99ae');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-
-    // 遠い連山と雪化粧の山頂
-    ctx.fillStyle = '#25324b';
-    ctx.beginPath();
-    ctx.moveTo(0, 630); ctx.lineTo(220, 270); ctx.lineTo(470, 630);
-    ctx.lineTo(640, 180); ctx.lineTo(840, 630); ctx.lineTo(1080, 250); ctx.lineTo(W, 630);
-    ctx.fill();
-
-    // 中央主峰の雪キャップ
-    ctx.fillStyle = 'rgba(237, 242, 244, 0.85)';
-    ctx.beginPath();
-    ctx.moveTo(640, 180); ctx.lineTo(592, 280); ctx.lineTo(622, 265); ctx.lineTo(640, 290); ctx.lineTo(662, 265); ctx.lineTo(688, 280);
-    ctx.closePath(); ctx.fill();
-
-    // 雲海
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    for (let i = 0; i < 6; i++) {
-      const cx = ((i * 260 + time * 12) % (W + 240)) - 120;
-      ctx.beginPath(); ctx.ellipse(cx, 540 + (i % 2) * 35, 95, 22, 0, 0, Math.PI * 2); ctx.fill();
-    }
-
-    drawPlatforms();
-    for (const w of warps) {
-      const frames = w.locked ? warpSprites.locked : (w.kind === 'final' ? warpSprites.final : warpSprites.active);
-      drawSpriteWarp(w.x, w.y, w.r, time, frames, w.locked, w.cleared);
-    }
-    if (player.alive) drawKid(player.x, player.y, player.facing, player.animFrame);
-  }
-
-  function drawStage1(time) {
-    // 草原背景
-    const sky = ctx.createLinearGradient(0, 0, 0, 640);
-    sky.addColorStop(0, '#4ea8de'); sky.addColorStop(0.65, '#90e0ef'); sky.addColorStop(1, '#caf0f8');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-
-    ctx.fillStyle = 'rgba(255, 243, 176, 0.9)';
-    ctx.beginPath(); ctx.arc(1090, 115, 48, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    for (let i = 0; i < 5; i++) {
-      const cx = ((i * 310 + time * 18) % (W + 220)) - 110, cy = 95 + (i % 2) * 55;
-      ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.arc(cx + 24, cy - 8, 32, 0, Math.PI * 2); ctx.arc(cx + 52, cy, 24, 0, Math.PI * 2); ctx.fill();
-    }
-
-    ctx.fillStyle = '#74c69d';
-    ctx.beginPath(); ctx.moveTo(0,640); ctx.lineTo(190,410); ctx.lineTo(420,640); ctx.lineTo(680,380); ctx.lineTo(960,640); ctx.lineTo(1180,440); ctx.lineTo(W,640); ctx.fill();
-
-    ctx.strokeStyle = '#40916c'; ctx.lineWidth = 3;
-    for (let gx = 40; gx < W - 40; gx += 36) {
-      const sway = Math.sin(time * 3 + gx * 0.05) * 6;
-      ctx.beginPath(); ctx.moveTo(gx, 640); ctx.lineTo(gx + sway, 616); ctx.stroke();
-    }
-
-    if (stage1.beatFlash > 0) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${stage1.beatFlash * 0.25})`; ctx.fillRect(0, 0, W, H);
-    }
-
-    drawPlatforms();
-
-    if (!stage1.cleared) {
-      ctx.save(); ctx.translate(stage1.bossX, stage1.bossY);
-      const sc = 1 + stage1.bossPulse * 0.24; ctx.scale(sc, sc);
-      const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 75);
-      aura.addColorStop(0, 'rgba(255, 77, 109, 0.85)'); aura.addColorStop(1, 'rgba(255, 77, 109, 0)');
-      ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 75, 0, Math.PI * 2); ctx.fill();
-      ctx.rotate(time * 1.5); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.strokeRect(-28, -28, 56, 56);
-      ctx.rotate(-time * 3.0); ctx.strokeStyle = '#0077b6'; ctx.strokeRect(-22, -22, 44, 44);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-
-    ctx.textAlign = 'center';
-    if (stage1.cleared) {
-      ctx.font = '900 48px sans-serif'; ctx.fillStyle = '#1b4332'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6;
-      ctx.strokeText('CLEAR!', W / 2, H / 2 - 92); ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
-      const rw = stage1.returnWarp;
-      drawSpriteWarp(rw.x, rw.y, rw.r, time, warpSprites.retHub, false, false);
-    } else {
-      ctx.font = '900 42px monospace';
-      ctx.fillStyle = stage1.timer <= 5.0 ? '#d90429' : '#081c15';
-      ctx.fillText(stage1.timer.toFixed(2), W / 2, 68);
-      const ratio = Math.max(0, stage1.timer / stage1.duration);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(W / 2 - 180, 78, 360, 7);
-      ctx.fillStyle = '#2d6a4f'; ctx.fillRect(W / 2 - 180, 78, 360 * ratio, 7);
-    }
-
-    for (const b of bullets) {
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
-      ctx.fillStyle = b.glow; ctx.globalAlpha = 0.45; ctx.fill();
-      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = b.color; ctx.fill();
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff'; ctx.fill();
-    }
-
-    if (player.alive) {
-      drawKid(player.x, player.y, player.facing, player.animFrame);
-    } else {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.62)'; ctx.fillRect(0, H / 2 - 65, W, 130);
-      ctx.font = '900 56px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff4d6d';
-      ctx.fillText('GAME OVER', W / 2, H / 2 + 8);
-      ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = '#ffd166';
-      ctx.fillText('Press [R] or Tap RETRY', W / 2, H / 2 + 44);
-    }
-  }
-
-  function render(nowMs) {
-    const time = nowMs / 1000;
-    if (!gameState.paused) {
-      if (gameState.scene === 'HUB') updateHub();
-      else if (gameState.scene === 'STAGE_1') updateStage1();
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.15; pt.life -= pt.decay;
-        if (pt.life <= 0) particles.splice(i, 1);
-      }
-      if (gameState.shakeTimer > 0) gameState.shakeTimer--;
-      if (gameState.flashAlpha > 0) gameState.flashAlpha = Math.max(0, gameState.flashAlpha - 0.04);
-    }
-
-    ctx.save();
-    if (gameState.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
-    if (gameState.scene === 'HUB') drawMountainHub(time);
-    else if (gameState.scene === 'STAGE_1') drawStage1(time);
-    else { ctx.fillStyle = '#0b0d14'; ctx.fillRect(0, 0, W, H); }
-
-    for (const pt of particles) {
-      ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
-    }
-    ctx.globalAlpha = 1;
-    if (gameState.flashAlpha > 0) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${gameState.flashAlpha})`; ctx.fillRect(0, 0, W, H);
-    }
-    ctx.restore();
-    requestAnimationFrame(render);
-  }
-
-  // ==========================================
-  // UI・モーダル制御
-  // ==========================================
-  function updateHUD() {
-    const hud = document.getElementById('hud-bar');
-    hud.classList.toggle('hidden', gameState.scene === 'TITLE');
-    document.getElementById('hud-deaths').textContent = `DEATHS: ${saveData ? saveData.deaths : 0}`;
-    document.getElementById('hud-dev-badge').classList.toggle('hidden', !devState.unlocked);
-    document.getElementById('hud-tas-badge').classList.toggle('hidden', !devState.tasMode);
-  }
-
-  function showTitleScreen() {
-    audio.stopAll();
-    gameState.scene = 'TITLE'; gameState.paused = false;
-    document.getElementById('title-screen').classList.remove('hidden');
-    document.getElementById('title-screen').classList.add('active');
-    document.getElementById('btn-continue').disabled = !saveData;
-    updateHUD(); applyTouchLayout();
-  }
-  function hideTitleScreen() {
-    document.getElementById('title-screen').classList.add('hidden');
-    document.getElementById('title-screen').classList.remove('active');
-  }
-
-  document.getElementById('btn-start').addEventListener('click', () => {
-    audio.init();
-    if (saveData) document.getElementById('overwrite-modal').classList.remove('hidden');
-    else { createNewSave(); hideTitleScreen(); enterHub(); }
-  });
-  document.getElementById('btn-overwrite-cancel').addEventListener('click', () => document.getElementById('overwrite-modal').classList.add('hidden'));
-  document.getElementById('btn-overwrite-confirm').addEventListener('click', () => {
-    document.getElementById('overwrite-modal').classList.add('hidden');
-    createNewSave(); hideTitleScreen(); enterHub();
-  });
-  document.getElementById('btn-continue').addEventListener('click', () => { audio.init(); if (saveData) { hideTitleScreen(); enterHub(); } });
-
-  function openSettingsModal() {
-    gameState.paused = true;
-    document.getElementById('opt-touch-visible').value = settings.touchVisible;
-    document.getElementById('opt-btn-side').value = settings.btnSide;
-    document.getElementById('opt-btn-vpos').value = settings.btnVpos;
-    document.getElementById('opt-sound').value = settings.sound;
-    document.getElementById('opt-hitbox').checked = settings.showHitbox;
-    document.getElementById('dev-god').checked = devState.godMode;
-    document.getElementById('dev-tas').checked = devState.tasMode;
-    document.getElementById('dev-unlock-chains').checked = devState.unlockChains;
-    document.getElementById('settings-modal').classList.remove('hidden');
-  }
-
-  document.getElementById('gear-btn').addEventListener('click', openSettingsModal);
-  document.getElementById('btn-close-settings').addEventListener('click', () => { document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; });
-
-  document.getElementById('opt-touch-visible').addEventListener('change', e => { settings.touchVisible = e.target.value; writeSettings(); });
-  document.getElementById('opt-btn-side').addEventListener('change', e => { settings.btnSide = e.target.value; writeSettings(); });
-  document.getElementById('opt-btn-vpos').addEventListener('change', e => { settings.btnVpos = e.target.value; writeSettings(); });
-  document.getElementById('opt-sound').addEventListener('change', e => {
-    settings.sound = e.target.value;
-    if (settings.sound === 'off') audio.stopAll();
-    else if (gameState.scene === 'HUB') audio.startHubBGM();
-    writeSettings();
-  });
-  document.getElementById('opt-hitbox').addEventListener('change', e => { settings.showHitbox = e.target.checked; writeSettings(); });
-
-  document.getElementById('btn-dev-unlock').addEventListener('click', () => {
-    if (document.getElementById('dev-pass-input').value.trim() === DEV_PASS) {
-      devState.unlocked = true;
-      document.getElementById('dev-lock-box').classList.add('hidden');
-      document.getElementById('dev-panel-box').classList.remove('hidden');
-      document.getElementById('gear-btn').classList.add('dev-active');
-      updateHUD();
-    } else {
-      document.getElementById('dev-pass-msg').textContent = 'パスワードが違います。';
-    }
-  });
-
-  document.getElementById('dev-god').addEventListener('change', e => { devState.godMode = e.target.checked; });
-  document.getElementById('dev-tas').addEventListener('change', e => { devState.tasMode = e.target.checked; updateHUD(); });
-  document.getElementById('dev-unlock-chains').addEventListener('change', e => { devState.unlockChains = e.target.checked; if (gameState.scene === 'HUB') enterHub(); });
-
-  document.getElementById('dev-warp-hub').addEventListener('click', () => {
-    if (!saveData) createNewSave(); hideTitleScreen(); document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; enterHub();
-  });
-  document.getElementById('dev-warp-s1').addEventListener('click', () => {
-    if (!saveData) createNewSave(); hideTitleScreen(); document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; enterStage1();
-  });
-  document.getElementById('dev-reset-save').addEventListener('click', () => {
-    localStorage.removeItem(SAVE_KEY); saveData = null; document.getElementById('btn-continue').disabled = true; alert('セーブデータを削除しました。');
-  });
-  document.getElementById('btn-to-title').addEventListener('click', () => { document.getElementById('settings-modal').classList.add('hidden'); showTitleScreen(); });
-
-  loadStorage();
-  document.getElementById('btn-continue').disabled = !saveData;
-  applyTouchLayout();
-  requestAnimationFrame(render);
+}
+
+const STEP=1000/60;let last=performance.now(),acc=0;
+function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=STEP){step();updateBGM(STEP/1000);acc-=STEP}render();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
 })();
 </script>
 </body>
