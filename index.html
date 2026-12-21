@@ -5,363 +5,93 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>I Wanna Be The Survivor (体験版)</title>
 <style>
-  * {
-    box-sizing: border-box;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-    margin: 0;
-    padding: 0;
-  }
-  html, body {
-    width: 100%;
-    height: 100%;
-    background-color: #090a0f;
-    color: #fff;
-    font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
-    overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-  }
-  #game-wrapper {
-    position: relative;
-    width: 100vw;
-    height: 100vh;
-    max-width: 177.78vh;
-    max-height: 56.25vw;
-    background: #11131c;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
-    overflow: hidden;
-  }
-  canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #090a0f; color: #fff; font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', sans-serif; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+  #game-wrapper { position: relative; width: 100vw; height: 100vh; max-width: 177.78vh; max-height: 56.25vw; background: #11131c; box-shadow: 0 0 40px rgba(0,0,0,0.9); overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hidden { display: none !important; }
 
-  /* スマホ縦画面警告オーバーレイ */
-  #portrait-warning {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(9, 10, 15, 0.96);
-    z-index: 9999;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    padding: 24px;
-  }
-  #portrait-warning .icon {
-    font-size: 48px;
-    margin-bottom: 16px;
-    animation: rotatePhone 2s infinite ease-in-out;
-  }
-  @keyframes rotatePhone {
-    0%, 20% { transform: rotate(0deg); }
-    50%, 80% { transform: rotate(-90deg); }
-    100% { transform: rotate(0deg); }
-  }
-  @media screen and (orientation: portrait) and (max-width: 900px) {
-    #portrait-warning {
-      display: flex;
-    }
-  }
+  #portrait-warning { display: none; position: fixed; inset: 0; background: rgba(9,10,15,0.96); z-index: 9999; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 24px; }
+  @media screen and (orientation: portrait) and (max-width: 900px) { #portrait-warning { display: flex; } }
 
-  /* 共通UIオーバーレイ */
-  .overlay {
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; pointer-events: none; }
+  .overlay.active { pointer-events: auto; }
+  #title-screen { background: radial-gradient(circle at center, #1b2036 0%, #0b0d14 100%); }
+  .title-badge { background: #e63946; color: #fff; font-size: clamp(11px, 1.5vw, 15px); font-weight: bold; padding: 4px 14px; border-radius: 20px; margin-bottom: 10px; box-shadow: 0 0 15px rgba(230,57,70,0.6); }
+  .game-title { font-size: clamp(24px, 4.8vw, 54px); font-weight: 900; text-align: center; text-shadow: 0 4px 0 #7a121b, 0 0 25px rgba(255,70,85,0.5); margin-bottom: 6px; }
+  .game-subtitle { font-size: clamp(14px, 2.2vw, 24px); color: #ffd166; font-weight: 800; margin-bottom: 32px; }
+  .menu-buttons { display: flex; flex-direction: column; gap: 16px; width: clamp(200px, 28vw, 300px); }
+  .btn { background: linear-gradient(180deg, #2b324d 0%, #1a1f33 100%); border: 2px solid #5c6b9c; color: #fff; font-size: clamp(16px, 2.2vw, 22px); font-weight: 800; padding: 12px 20px; border-radius: 8px; cursor: pointer; transition: 0.12s; }
+  .btn:hover:not(:disabled) { border-color: #ffd166; box-shadow: 0 0 18px rgba(255,209,102,0.4); transform: translateY(-2px); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  #gear-btn { position: absolute; top: 14px; right: 14px; width: clamp(44px, 5.2vw, 56px); height: clamp(44px, 5.2vw, 56px); background: rgba(25,30,48,0.88); border: 2px solid #5c6b9c; border-radius: 50%; color: #fff; font-size: clamp(22px, 2.8vw, 30px); display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 50; }
+  #gear-btn.dev-active { border-color: #06d6a0; box-shadow: 0 0 14px rgba(6,214,160,0.6); }
+
+  .modal-backdrop { position: absolute; inset: 0; background: rgba(5,7,12,0.82); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; z-index: 100; }
+  .modal-box { background: #171b2b; border: 2px solid #5c6b9c; border-radius: 12px; padding: 20px 24px; width: min(92%, 480px); max-height: 88vh; overflow-y: auto; }
+  .modal-title { font-size: 18px; font-weight: 800; color: #ffd166; margin-bottom: 12px; border-bottom: 1px solid #2f3754; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+  .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 6px; border: 1px solid #5c6b9c; background: #252c45; color: #fff; font-weight: bold; cursor: pointer; }
+  .btn-sm.danger { background: #9e2a2b; border-color: #e63946; }
+  .btn-sm.primary { background: #1d6f5c; border-color: #06d6a0; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #252b42; font-size: 14px; }
+  .dev-section { margin-top: 12px; padding: 12px; background: rgba(6,214,160,0.08); border: 1px solid rgba(6,214,160,0.4); border-radius: 8px; }
+  .dev-section h4 { color: #06d6a0; font-size: 14px; margin-bottom: 8px; }
+  input[type="password"], select { background: #0d101a; border: 1px solid #5c6b9c; color: #fff; padding: 6px 10px; border-radius: 5px; font-size: 13px; }
+
+  /* タッチ操作UI（左右スライド抜け防止パッド構造） */
+  #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+  #move-pad {
     position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    pointer-events: none;
-  }
-  .overlay.active {
     pointer-events: auto;
-  }
-  .hidden {
-    display: none !important;
-  }
-
-  /* タイトル画面 */
-  #title-screen {
-    background: radial-gradient(circle at center, #1b2036 0%, #0b0d14 100%);
-  }
-  .title-badge {
-    background: #e63946;
-    color: #fff;
-    font-size: clamp(11px, 1.5vw, 15px);
-    font-weight: bold;
-    padding: 4px 14px;
-    border-radius: 20px;
-    letter-spacing: 0.1em;
-    margin-bottom: 10px;
-    box-shadow: 0 0 15px rgba(230, 57, 70, 0.6);
-  }
-  .game-title {
-    font-size: clamp(24px, 4.8vw, 54px);
-    font-weight: 900;
-    text-align: center;
-    letter-spacing: 0.04em;
-    line-height: 1.15;
-    text-shadow: 0 4px 0 #7a121b, 0 0 25px rgba(255, 70, 85, 0.5);
-    margin-bottom: 6px;
-  }
-  .game-subtitle {
-    font-size: clamp(14px, 2.2vw, 24px);
-    color: #ffd166;
-    font-weight: 800;
-    margin-bottom: 32px;
-    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
-  }
-  .menu-buttons {
     display: flex;
-    flex-direction: column;
-    gap: 16px;
-    width: clamp(200px, 28vw, 300px);
+    gap: 14px;
+    padding: 26px 22px; /* 指が上下左右に少しズレても反応する広めの判定帯 */
+    margin: -26px -22px;
+    touch-action: none;
   }
-  .btn {
-    background: linear-gradient(180deg, #2b324d 0%, #1a1f33 100%);
-    border: 2px solid #5c6b9c;
-    color: #fff;
-    font-size: clamp(16px, 2.2vw, 22px);
-    font-weight: 800;
-    padding: 12px 20px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
-    text-align: center;
-    letter-spacing: 0.08em;
-  }
-  .btn:hover:not(:disabled) {
-    border-color: #ffd166;
-    box-shadow: 0 0 18px rgba(255, 209, 102, 0.4);
-    transform: translateY(-2px);
-  }
-  .btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-  .btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  /* 右上歯車ボタン */
-  #gear-btn {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    width: clamp(44px, 5.2vw, 56px);
-    height: clamp(44px, 5.2vw, 56px);
-    background: rgba(25, 30, 48, 0.88);
-    border: 2px solid #5c6b9c;
-    border-radius: 50%;
-    color: #fff;
-    font-size: clamp(22px, 2.8vw, 30px);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    cursor: pointer;
-    z-index: 50;
-    transition: transform 0.3s, border-color 0.2s;
-  }
-  #gear-btn:hover {
-    transform: rotate(60deg);
-    border-color: #ffd166;
-  }
-  #gear-btn.dev-active {
-    border-color: #06d6a0;
-    box-shadow: 0 0 14px rgba(6, 214, 160, 0.6);
-  }
-
-  /* モーダル */
-  .modal-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(5, 7, 12, 0.82);
-    backdrop-filter: blur(4px);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 100;
-  }
-  .modal-box {
-    background: #171b2b;
-    border: 2px solid #5c6b9c;
-    border-radius: 12px;
-    padding: 22px 26px;
-    width: min(90%, 480px);
-    max-height: 88vh;
-    overflow-y: auto;
-    box-shadow: 0 15px 40px rgba(0,0,0,0.8);
-  }
-  .modal-title {
-    font-size: 19px;
-    font-weight: 800;
-    color: #ffd166;
-    margin-bottom: 12px;
-    border-bottom: 1px solid #2f3754;
-    padding-bottom: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .modal-text {
-    font-size: 14px;
-    line-height: 1.6;
-    color: #d8deeb;
-    margin-bottom: 18px;
-  }
-  .modal-actions {
-    display: flex;
-    gap: 12px;
-    justify-content: flex-end;
-  }
-  .btn-sm {
-    padding: 8px 16px;
-    font-size: 14px;
-    border-radius: 6px;
-    border: 1px solid #5c6b9c;
-    background: #252c45;
-    color: #fff;
-    font-weight: bold;
-    cursor: pointer;
-  }
-  .btn-sm.danger {
-    background: #9e2a2b;
-    border-color: #e63946;
-  }
-  .btn-sm.primary {
-    background: #1d6f5c;
-    border-color: #06d6a0;
-  }
-  .setting-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 0;
-    border-bottom: 1px solid #252b42;
-    font-size: 14px;
-  }
-  .dev-section {
-    margin-top: 14px;
-    padding: 12px;
-    background: rgba(6, 214, 160, 0.08);
-    border: 1px solid rgba(6, 214, 160, 0.4);
-    border-radius: 8px;
-  }
-  .dev-section h4 {
-    color: #06d6a0;
-    font-size: 14px;
-    margin-bottom: 8px;
-  }
-  input[type="password"], select {
-    background: #0d101a;
-    border: 1px solid #5c6b9c;
-    color: #fff;
-    padding: 6px 10px;
-    border-radius: 5px;
-    font-size: 14px;
-  }
-
-  /* タッチ操作UI */
-  #touch-controls {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 30;
-  }
-  .touch-cluster {
-    position: absolute;
-    display: flex;
-    gap: 18px;
-    pointer-events: none;
-  }
+  #cluster-action { position: absolute; pointer-events: none; }
   .touch-btn {
     pointer-events: auto;
-    width: clamp(74px, 11vw, 108px);
-    height: clamp(74px, 11vw, 108px);
+    width: clamp(78px, 11.5vw, 112px);
+    height: clamp(78px, 11.5vw, 112px);
     border-radius: 50%;
-    background: rgba(15, 20, 35, 0.34);
-    border: 2.5px solid rgba(255, 255, 255, 0.62);
-    color: #ffffff;
+    background: rgba(15, 20, 35, 0.36);
+    border: 2.5px solid rgba(255, 255, 255, 0.65);
+    color: #fff;
     font-size: clamp(20px, 2.8vw, 28px);
     font-weight: 900;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    backdrop-filter: blur(2px);
     box-shadow: 0 6px 16px rgba(0,0,0,0.45);
     touch-action: none;
   }
-  .touch-btn span {
-    font-size: 11px;
-    font-weight: 800;
-    opacity: 0.92;
-    margin-top: 2px;
-  }
-  .touch-btn.pressed {
-    background: rgba(255, 209, 102, 0.48);
-    border-color: #ffd166;
-    transform: scale(0.94);
-  }
-  #btn-retry-touch {
-    position: absolute;
-    top: 14px;
-    right: 84px;
-    width: auto;
-    height: 50px;
-    padding: 0 20px;
-    border-radius: 25px;
-    font-size: 16px;
-    background: rgba(230, 57, 70, 0.48);
-    border-color: #ffccd5;
-  }
+  .touch-btn span { font-size: 11px; font-weight: 800; margin-top: 2px; }
+  .touch-btn.pressed { background: rgba(255, 209, 102, 0.52); border-color: #ffd166; transform: scale(0.95); }
+  #btn-retry-touch { position: absolute; top: 14px; right: 84px; width: auto; height: 50px; padding: 0 20px; border-radius: 25px; font-size: 16px; background: rgba(230, 57, 70, 0.5); border-color: #ffccd5; }
 
-  /* 最小限HUD */
-  #hud-bar {
-    position: absolute;
-    top: 12px;
-    left: 16px;
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    font-size: clamp(13px, 1.6vw, 16px);
-    font-weight: 800;
-    pointer-events: none;
-    z-index: 25;
-    text-shadow: 0 2px 4px #000;
-  }
-  .hud-pill {
-    background: rgba(15, 18, 28, 0.72);
-    border: 1px solid rgba(255,255,255,0.28);
-    padding: 6px 14px;
-    border-radius: 8px;
-  }
+  #hud-bar { position: absolute; top: 12px; left: 16px; display: flex; gap: 10px; font-size: clamp(13px, 1.6vw, 16px); font-weight: 800; pointer-events: none; z-index: 25; text-shadow: 0 2px 4px #000; }
+  .hud-pill { background: rgba(15,18,28,0.72); border: 1px solid rgba(255,255,255,0.28); padding: 6px 14px; border-radius: 8px; }
 </style>
 </head>
 <body>
 
 <div id="portrait-warning">
-  <div class="icon">📱</div>
+  <div style="font-size:48px; margin-bottom:14px;">📱</div>
   <h2>横画面にしてプレイしてください</h2>
-  <p style="margin-top:8px; color:#aab4cf; font-size:14px;">スマホ・タブレット操作時は横向き画面に最適化されています。</p>
 </div>
 
 <div id="game-wrapper">
   <canvas id="gameCanvas" width="1280" height="720"></canvas>
-
-  <!-- 右上歯車（設定・開発者モード） -->
   <button id="gear-btn" title="設定 / 開発者モード">⚙</button>
 
-  <!-- 最小限HUD -->
   <div id="hud-bar" class="hidden">
     <div class="hud-pill" id="hud-deaths">DEATHS: 0</div>
     <div class="hud-pill hidden" id="hud-dev-badge" style="color:#06d6a0; border-color:#06d6a0;">DEV</div>
+    <div class="hud-pill hidden" id="hud-tas-badge" style="color:#ffd166; border-color:#ffd166;">TAS AI</div>
   </div>
 
   <!-- ① タイトル画面 -->
@@ -374,18 +104,18 @@
       <button class="btn" id="btn-continue" disabled>CONTINUE</button>
     </div>
     <p style="position:absolute; bottom:16px; font-size:12px; color:#7c88a8;">
-      PC操作: [←][→]移動 / [↑][Z][Shift][Space]2段ジャンプ / [R]リトライ / [Esc]設定
+      PC: [←][→]移動 / [↑][Z][Shift][Space]2段ジャンプ / [R]リトライ / [Esc]設定
     </p>
   </div>
 
   <!-- タッチ操作コントローラー -->
   <div id="touch-controls" class="hidden">
     <button class="touch-btn" id="btn-retry-touch">↻ RETRY</button>
-    <div class="touch-cluster" id="cluster-move">
+    <div id="move-pad">
       <div class="touch-btn" id="t-left">◀<span>LEFT</span></div>
       <div class="touch-btn" id="t-right">▶<span>RIGHT</span></div>
     </div>
-    <div class="touch-cluster" id="cluster-action">
+    <div id="cluster-action">
       <div class="touch-btn" id="t-jump">▲<span>JUMP</span></div>
     </div>
   </div>
@@ -394,10 +124,7 @@
   <div id="overwrite-modal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-title">⚠ セーブデータの確認</div>
-      <p class="modal-text">
-        既存のセーブデータが見つかりました。<br>
-        「START」で始めると進行状況が初期化（上書き）されます。よろしいですか？
-      </p>
+      <p style="font-size:14px; line-height:1.6; color:#d8deeb;">既存のセーブデータがあります。初期化して最初から始めますか？</p>
       <div class="modal-actions">
         <button class="btn-sm" id="btn-overwrite-cancel">キャンセル</button>
         <button class="btn-sm danger" id="btn-overwrite-confirm">上書きして開始</button>
@@ -421,7 +148,6 @@
           <option value="off">非表示</option>
         </select>
       </div>
-
       <div class="setting-row">
         <span>操作ボタンの左右配置</span>
         <select id="opt-btn-side">
@@ -429,7 +155,6 @@
           <option value="swapped">左: ジャンプ / 右: 移動</option>
         </select>
       </div>
-
       <div class="setting-row">
         <span>操作ボタンの高さ位置</span>
         <select id="opt-btn-vpos">
@@ -438,7 +163,6 @@
           <option value="top">上部</option>
         </select>
       </div>
-
       <div class="setting-row">
         <span>BGM・効果音</span>
         <select id="opt-sound">
@@ -446,16 +170,13 @@
           <option value="off">OFF (ミュート)</option>
         </select>
       </div>
-
       <div class="setting-row">
         <span>当たり判定コア常時表示</span>
         <input type="checkbox" id="opt-hitbox" checked style="width:20px; height:20px;">
       </div>
 
-      <!-- 開発者モード認証エリア -->
       <div id="dev-lock-box" class="dev-section">
         <h4>🔒 開発者モード認証</h4>
-        <p style="font-size:12px; color:#aab4cf; margin-bottom:8px;">パスワードを入力するとデバッグ機能・TAS・ステージ直行が解放されます。</p>
         <div style="display:flex; gap:8px;">
           <input type="password" id="dev-pass-input" placeholder="パスワード (6桁)" maxlength="10" style="flex:1;">
           <button class="btn-sm primary" id="btn-dev-unlock">解除</button>
@@ -463,7 +184,6 @@
         <p id="dev-pass-msg" style="font-size:12px; color:#ff6b6b; margin-top:6px;"></p>
       </div>
 
-      <!-- 開発者モード解放後メニュー -->
       <div id="dev-panel-box" class="dev-section hidden">
         <h4>🛠 開発者モード (有効)</h4>
         <div class="setting-row">
@@ -471,7 +191,7 @@
           <input type="checkbox" id="dev-god" style="width:20px; height:20px;">
         </div>
         <div class="setting-row">
-          <span>TASモード (自動弾幕回避AI)</span>
+          <span>TASモード (完全自動回避AI)</span>
           <input type="checkbox" id="dev-tas" style="width:20px; height:20px;">
         </div>
         <div class="setting-row">
@@ -485,7 +205,7 @@
         </div>
       </div>
 
-      <div style="margin-top:16px; text-align:right;">
+      <div class="modal-actions">
         <button class="btn-sm" id="btn-to-title">タイトル画面へ戻る</button>
       </div>
     </div>
@@ -496,395 +216,228 @@
 (() => {
   'use strict';
 
-  // ==========================================
-  // 1. セーブデータ & 設定管理
-  // ==========================================
   const SAVE_KEY = 'iwbt_survivor_trial_save_v1';
   const SETTINGS_KEY = 'iwbt_survivor_trial_settings_v1';
   const DEV_PASS = '060612';
+  const W = 1280, H = 720;
 
   let saveData = null;
-  let settings = {
-    touchVisible: 'auto',
-    btnSide: 'standard',
-    btnVpos: 'bottom',
-    sound: 'on',
-    showHitbox: true
-  };
-
-  let devState = {
-    unlocked: false,
-    godMode: false,
-    tasMode: false,
-    unlockChains: false
-  };
+  let settings = { touchVisible: 'auto', btnSide: 'standard', btnVpos: 'bottom', sound: 'on', showHitbox: true };
+  let devState = { unlocked: false, godMode: false, tasMode: false, unlockChains: false };
 
   function loadStorage() {
     try {
-      const rawSave = localStorage.getItem(SAVE_KEY);
-      if (rawSave) saveData = JSON.parse(rawSave);
-      const rawSet = localStorage.getItem(SETTINGS_KEY);
-      if (rawSet) settings = { ...settings, ...JSON.parse(rawSet) };
+      const s = localStorage.getItem(SAVE_KEY); if (s) saveData = JSON.parse(s);
+      const st = localStorage.getItem(SETTINGS_KEY); if (st) settings = { ...settings, ...JSON.parse(st) };
     } catch (e) {}
   }
-
   function writeSave() {
     if (!saveData) return;
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
-    } catch (e) {}
-    updateTitleButtons();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+    document.getElementById('btn-continue').disabled = !saveData;
   }
-
   function writeSettings() {
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch (e) {}
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
     applyTouchLayout();
   }
-
   function createNewSave() {
-    saveData = {
-      cleared: [false, false, false, false, false],
-      deaths: 0,
-      createdAt: Date.now()
-    };
+    saveData = { cleared: [false, false, false, false, false], deaths: 0 };
     writeSave();
   }
 
   // ==========================================
-  // 2. ワープ用4枚ドット絵アニメーション生成
+  // ワープ用4枚ドット絵アニメーション
   // ==========================================
   const WARP_PATTERNS = [
-    [
-      '....WWWWW.......',
-      '...WGGGGGGW.....',
-      '..WGLLLLLLGW....',
-      '..WGLLLLLLGW.W..',
-      '.WGLLDDDDLLGW.W.',
-      '.WGLLDDDDLLGW..W',
-      '.WGLDDDDDDLGW..W',
-      '.WGLDDDDDDLGW.W.',
-      '.WGLDDDDDDLGWW..',
-      '.WGLLDDDDLLGW...',
-      '..WGLLLLLLGW....',
-      '.WWGGGGGGGGWW...',
-      'WGGGGGGGGGGGGW..',
-      'WGGGGGGGGGGWW...',
-      '.WWWWWWWWWW.....',
-      '................'
-    ],
-    [
-      '....WWWWWW......',
-      '...WGGGGGGGW....',
-      '..WGLLLLLLLGW...',
-      '..WGLLLDDLLGW...',
-      '.WGLLDDDDDLLGW..',
-      '.WGLDDDDDDDLGW..',
-      '.WGLDDDDDDDLGW..',
-      '.WGLDDDDDDDLGW..',
-      '.WGLLDDDDDLLGW..',
-      '..WGLLLDDLLGW...',
-      '..WGLLLLLLLGW...',
-      '.WWGGGGGGGGGW...',
-      '.WGGGGGGGGGGW...',
-      '..WWWWWWWWWW....',
-      '................',
-      '................'
-    ],
-    [
-      '....WWWWW.......',
-      '...WGGGGGGW.....',
-      '..WGLLLLLLGW....',
-      '.WGLLWWWWLLGW...',
-      '.WGLWDDDDWLGW...',
-      'WGLLWDDDDWLLGW..',
-      'WGLLWDDDDWLLGW..',
-      'WGLLWDDDDWLLGW..',
-      '.WGLWDDDDWLGW...',
-      '.WGLLWWWWLLGW...',
-      '..WGLLLLLLGW....',
-      '.WWGGGGGGGGWW...',
-      'WGGGGGGGGGGGW...',
-      '.WWWWWWWWWW.....',
-      '................',
-      '................'
-    ],
-    [
-      '....WWWWW.......',
-      '...WGGGGGGW.....',
-      '..WGLLLLLLGW....',
-      '.WGLLWWWWLLGW...',
-      '.WGLWLLLLWLGW...',
-      'WGLLWLDDLWLLGW..',
-      'WGLLWLDDLWLLGW..',
-      'WGLLWLLLLWLLGW..',
-      '.WGLWLLLLWLGW...',
-      '.WGLLWWWWLLGW...',
-      '..WGLLLLLLGW....',
-      '.WWGGGGGGGGWW...',
-      'WGGGGGGGGGGGW...',
-      '.WWWWWWWWWW.....',
-      '................',
-      '................'
-    ]
+    ['....WWWWW.......','...WGGGGGGW.....','..WGLLLLLLGW....','..WGLLLLLLGW.W..','.WGLLDDDDLLGW.W.','.WGLLDDDDLLGW..W','.WGLDDDDDDLGW..W','.WGLDDDDDDLGW.W.','.WGLDDDDDDLGWW..','.WGLLDDDDLLGW...','..WGLLLLLLGW....','.WWGGGGGGGGWW...','WGGGGGGGGGGGGW..','WGGGGGGGGGGWW...','.WWWWWWWWWW.....','................'],
+    ['....WWWWWW......','...WGGGGGGGW....','..WGLLLLLLLGW...','..WGLLLDDLLGW...','.WGLLDDDDDLLGW..','.WGLDDDDDDDLGW..','.WGLDDDDDDDLGW..','.WGLDDDDDDDLGW..','.WGLLDDDDDLLGW..','..WGLLLDDLLGW...','..WGLLLLLLLGW...','.WWGGGGGGGGGW...','.WGGGGGGGGGGW...','..WWWWWWWWWW....','................','................'],
+    ['....WWWWW.......','...WGGGGGGW.....','..WGLLLLLLGW....','.WGLLWWWWLLGW...','.WGLWDDDDWLGW...','WGLLWDDDDWLLGW..','WGLLWDDDDWLLGW..','WGLLWDDDDWLLGW..','.WGLWDDDDWLGW...','.WGLLWWWWLLGW...','..WGLLLLLLGW....','.WWGGGGGGGGWW...','WGGGGGGGGGGGW...','.WWWWWWWWWW.....','................','................'],
+    ['....WWWWW.......','...WGGGGGGW.....','..WGLLLLLLGW....','.WGLLWWWWLLGW...','.WGLWLLLLWLGW...','WGLLWLDDLWLLGW..','WGLLWLDDLWLLGW..','WGLLWLLLLWLLGW..','.WGLWLLLLWLGW...','.WGLLWWWWLLGW...','..WGLLLLLLGW....','.WWGGGGGGGGWW...','WGGGGGGGGGGGW...','.WWWWWWWWWW.....','................','................']
   ];
-
-  function buildWarpSprites(palette) {
-    return WARP_PATTERNS.map((grid) => {
-      const c = document.createElement('canvas');
-      c.width = 16;
-      c.height = 16;
-      const g = c.getContext('2d');
-      for (let y = 0; y < 16; y++) {
-        const row = grid[y];
-        for (let x = 0; x < 16; x++) {
-          const ch = row[x];
-          if (ch === '.') continue;
-          g.fillStyle = palette[ch] || '#ffffff';
-          g.fillRect(x, y, 1, 1);
-        }
-      }
-      return c;
-    });
-  }
-
+  const makeSprites = (pal) => WARP_PATTERNS.map(grid => {
+    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const g = c.getContext('2d');
+    grid.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
+    return c;
+  });
   const warpSprites = {
-    active: buildWarpSprites({
-      W: '#e0fbfc',
-      L: '#90e0ef',
-      G: '#00b4d8',
-      D: '#03045e'
-    }),
-    final: buildWarpSprites({
-      W: '#ffe5ec',
-      L: '#ff758f',
-      G: '#d90429',
-      D: '#2b0510'
-    }),
-    locked: buildWarpSprites({
-      W: '#adb5bd',
-      L: '#6c757d',
-      G: '#495057',
-      D: '#212529'
-    }),
-    returnHub: buildWarpSprites({
-      W: '#d8f3dc',
-      L: '#74c69d',
-      G: '#2d6a4f',
-      D: '#081c15'
-    })
+    active: makeSprites({ W: '#e0fbfc', L: '#90e0ef', G: '#00b4d8', D: '#03045e' }),
+    final:  makeSprites({ W: '#ffe5ec', L: '#ff758f', G: '#d90429', D: '#2b0510' }),
+    locked: makeSprites({ W: '#adb5bd', L: '#6c757d', G: '#495057', D: '#212529' }),
+    retHub: makeSprites({ W: '#d8f3dc', L: '#74c69d', G: '#2d6a4f', D: '#081c15' })
   };
 
   // ==========================================
-  // 3. Web Audio API 音楽・効果音エンジン
+  // Web Audio 音楽エンジン（ステージ選択用 + 草原ステージ用）
   // ==========================================
   class SoundEngine {
     constructor() {
       this.ctx = null;
-      this.isPlayingBgm = false;
-      this.bgmTimer = null;
-      this.gameOverTimer = null;
-      this.bpm = 140;
+      this.timer = null;
+      this.goTimers = [];
       this.step = 0;
-      this.onBeatCallback = null;
     }
-
     init() {
-      if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        this.ctx = new AudioCtx();
-      }
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume();
-      }
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
     }
-
-    playTone(freq, type, duration, vol = 0.15, slideTo = null) {
-      if (settings.sound !== 'on') return;
+    tone(freq, type, dur, vol = 0.14, slide = null) {
+      if (settings.sound !== 'on' || !freq) return;
       this.init();
       const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      if (slideTo) {
-        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-      }
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, now);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, now + dur);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(now); o.stop(now + dur);
     }
-
-    playJump(isDouble = false) {
-      if (isDouble) {
-        this.playTone(420, 'square', 0.11, 0.12, 760);
-      } else {
-        this.playTone(280, 'square', 0.10, 0.12, 540);
-      }
-    }
-
+    playJump(dbl) { this.tone(dbl ? 420 : 280, 'square', 0.1, 0.11, dbl ? 760 : 540); }
+    playWarp() { this.tone(330, 'triangle', 0.25, 0.16, 880); }
+    playClear() { [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => this.tone(n, 'square', 0.22, 0.14), i * 110)); }
     playDeath() {
-      if (settings.sound !== 'on') return;
-      this.init();
-      const freqs = [520, 440, 360, 280, 180];
-      freqs.forEach((f, idx) => {
-        setTimeout(() => this.playTone(f, 'sawtooth', 0.12, 0.18, f * 0.6), idx * 45);
-      });
+      [520, 440, 360, 280, 180].forEach((f, i) => setTimeout(() => this.tone(f, 'sawtooth', 0.11, 0.16, f * 0.6), i * 42));
     }
-
     playGameOverBGM() {
-      this.stopAllAudio();
+      this.stopAll();
       if (settings.sound !== 'on') return;
-      this.init();
-      const notes = [
-        { f: 392.00, t: 0, d: 0.22 },
-        { f: 369.99, t: 230, d: 0.22 },
-        { f: 349.23, t: 460, d: 0.22 },
-        { f: 329.63, t: 690, d: 0.55 },
-        { f: 261.63, t: 1050, d: 0.85 }
-      ];
-      notes.forEach((n) => {
-        const id = setTimeout(() => {
-          this.playTone(n.f, 'triangle', n.d, 0.18, n.f * 0.96);
-        }, n.t);
-        this.gameOverTimer = id;
-      });
+      [{ f: 392, t: 0, d: 0.22 }, { f: 370, t: 230, d: 0.22 }, { f: 349.2, t: 460, d: 0.22 }, { f: 329.6, t: 690, d: 0.55 }, { f: 261.6, t: 1050, d: 0.85 }]
+        .forEach(n => this.goTimers.push(setTimeout(() => this.tone(n.f, 'triangle', n.d, 0.17, n.f * 0.96), n.t)));
+    }
+    stopAll() {
+      if (this.timer) { clearInterval(this.timer); this.timer = null; }
+      this.goTimers.forEach(id => clearTimeout(id));
+      this.goTimers = [];
     }
 
-    playWarp() {
-      this.playTone(330, 'triangle', 0.25, 0.18, 880);
-    }
-
-    playClear() {
-      const notes = [523.25, 659.25, 783.99, 1046.50];
-      notes.forEach((n, i) => {
-        setTimeout(() => this.playTone(n, 'square', 0.22, 0.15), i * 110);
-      });
-    }
-
-    startBossBGM(onStepCallback) {
-      this.stopAllAudio();
-      this.init();
-      this.isPlayingBgm = true;
-      this.step = 0;
-      this.onBeatCallback = onStepCallback;
-      const stepMs = (60 / this.bpm / 4) * 1000;
-
-      const bassLine = [
-        110, 110, 220, 110,  110, 110, 220, 110,
-        87.31, 87.31, 174.61, 87.31,  98.00, 98.00, 196.00, 98.00
+    // ステージ選択画面（山ハブ）用：クロノア風 幻想ワルツ・ミディアムBGM (BPM 118)
+    startHubBGM() {
+      this.stopAll(); this.init(); this.step = 0;
+      const stepMs = (60 / 118 / 3) * 1000; // 3拍子(6/8拍子)の心地よいリズム
+      const lead = [
+        659.25, 0, 587.33, 523.25, 0, 493.88,  523.25, 0, 659.25, 783.99, 0, 0,
+        880.00, 0, 783.99, 659.25, 0, 587.33,  523.25, 0, 587.33, 493.88, 0, 0
       ];
-      const leadA = [
-        440, 0, 523.25, 0,  659.25, 587.33, 523.25, 493.88,
-        440, 0, 392.00, 440,  523.25, 0, 493.88, 392.00
+      const bass = [
+        130.81, 0, 196.00, 261.63, 0, 196.00,  110.00, 0, 164.81, 220.00, 0, 164.81,
+        87.31,  0, 130.81, 174.61, 0, 130.81,  98.00,  0, 146.83, 196.00, 0, 146.83
       ];
-      const leadB = [
-        659.25, 659.25, 783.99, 659.25,  880, 783.99, 659.25, 587.33,
-        523.25, 587.33, 659.25, 783.99,  880, 0, 987.77, 1046.5
-      ];
-
       const tick = () => {
-        if (!this.isPlayingBgm) return;
-        const s = this.step;
-        const bar = Math.floor(s / 16);
-        const idx = s % 16;
-
+        const i = this.step % 24;
         if (settings.sound === 'on') {
-          const bFreq = bassLine[idx];
-          if (bFreq > 0) this.playTone(bFreq, 'triangle', 0.09, 0.14);
-
-          if (idx % 4 === 0) {
-            this.playTone(130, 'sine', 0.08, 0.24, 38);
-          } else if (idx % 2 === 0) {
-            this.playTone(1200, 'square', 0.02, 0.03);
-          }
-
-          const melody = (bar % 8 >= 4) ? leadB : leadA;
-          const mFreq = melody[idx];
-          if (mFreq > 0) {
-            this.playTone(mFreq, 'square', 0.14, 0.09);
-          }
-        }
-
-        if (this.onBeatCallback) {
-          this.onBeatCallback(s, bar, idx);
+          this.tone(lead[i], 'sine', 0.34, 0.11);
+          this.tone(bass[i], 'triangle', 0.24, 0.09);
         }
         this.step++;
       };
-
       tick();
-      this.bgmTimer = setInterval(tick, stepMs);
+      this.timer = setInterval(tick, stepMs);
     }
 
-    stopBGM() {
-      this.isPlayingBgm = false;
-      if (this.bgmTimer) {
-        clearInterval(this.bgmTimer);
-        this.bgmTimer = null;
-      }
-    }
-
-    stopAllAudio() {
-      this.stopBGM();
-      if (this.gameOverTimer) {
-        clearTimeout(this.gameOverTimer);
-        this.gameOverTimer = null;
-      }
+    // 第1ステージ用：草原テーマの爽やかアップテンポBGM (BPM 132)
+    startMeadowBGM(onStep) {
+      this.stopAll(); this.init(); this.step = 0;
+      const stepMs = (60 / 132 / 4) * 1000;
+      // Cメジャー〜Gメジャーの明るく風を感じるメロディ
+      const bass = [
+        130.81, 0, 196.00, 130.81,  146.83, 0, 220.00, 146.83,
+        164.81, 0, 246.94, 164.81,  174.61, 196.00, 220.00, 246.94
+      ];
+      const leadA = [
+        523.25, 0, 659.25, 783.99,  880.00, 0, 783.99, 659.25,
+        587.33, 0, 659.25, 523.25,  493.88, 0, 587.33, 0
+      ];
+      const leadB = [
+        783.99, 0, 880.00, 1046.5,  987.77, 0, 783.99, 659.25,
+        880.00, 0, 783.99, 659.25,  587.33, 659.25, 783.99, 0
+      ];
+      const tick = () => {
+        const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
+        if (settings.sound === 'on') {
+          this.tone(bass[idx], 'triangle', 0.12, 0.12);
+          if (idx % 4 === 0) this.tone(140, 'sine', 0.07, 0.16, 48);
+          else if (idx % 2 === 0) this.tone(1600, 'sine', 0.02, 0.025);
+          const mel = (bar % 8 >= 4) ? leadB : leadA;
+          this.tone(mel[idx], 'triangle', 0.18, 0.12);
+          if (idx % 4 === 0) this.tone(mel[idx] * 0.5, 'sine', 0.22, 0.06);
+        }
+        if (onStep) onStep(s, bar, idx);
+        this.step++;
+      };
+      tick();
+      this.timer = setInterval(tick, stepMs);
     }
   }
-
   const audio = new SoundEngine();
 
   // ==========================================
-  // 4. 入力管理 (PC矢印キー・WASD・R + タッチ)
+  // 入力管理（左右スライド追従タッチパッド対応）
   // ==========================================
-  const input = {
-    left: false,
-    right: false,
-    jumpPressed: false,
-    jumpHeld: false,
-    retryPressed: false
-  };
+  const input = { left: false, right: false, jumpPressed: false, jumpHeld: false, retryPressed: false };
+  const touchFlags = { left: false, right: false };
 
   window.addEventListener('keydown', (e) => {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
-      e.preventDefault();
-    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
-    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyZ' || e.code === 'Space') {
+    if (['ArrowUp', 'KeyW', 'ShiftLeft', 'ShiftRight', 'KeyZ', 'Space'].includes(e.code)) {
       if (!input.jumpHeld) input.jumpPressed = true;
       input.jumpHeld = true;
     }
     if (e.code === 'KeyR') input.retryPressed = true;
-    if (e.code === 'Escape' && gameState.scene !== 'TITLE') {
-      openSettingsModal();
-    }
+    if (e.code === 'Escape' && gameState.scene !== 'TITLE') openSettingsModal();
   });
-
   window.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
-    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyZ' || e.code === 'Space') {
-      input.jumpHeld = false;
-    }
+    if (['ArrowUp', 'KeyW', 'ShiftLeft', 'ShiftRight', 'KeyZ', 'Space'].includes(e.code)) input.jumpHeld = false;
   });
 
-  function bindTouchBtn(el, onDown, onUp) {
-    const start = (e) => {
+  // 左右移動パッド：指が上下左右に少しズレたりボタン間を滑っても抜けずに追従
+  const movePad = document.getElementById('move-pad');
+  const btnL = document.getElementById('t-left');
+  const btnR = document.getElementById('t-right');
+
+  function updateMovePadFromTouches(touchList) {
+    let wantL = false, wantR = false;
+    const rectL = btnL.getBoundingClientRect();
+    const rectR = btnR.getBoundingClientRect();
+    const midX = (rectL.right + rectR.left) / 2;
+    const padRect = movePad.getBoundingClientRect();
+
+    for (let i = 0; i < touchList.length; i++) {
+      const t = touchList[i];
+      if (t.clientX >= padRect.left - 35 && t.clientX <= padRect.right + 35 &&
+          t.clientY >= padRect.top - 45 && t.clientY <= padRect.bottom + 45) {
+        if (t.clientX < midX) wantL = true;
+        else wantR = true;
+      }
+    }
+    touchFlags.left = wantL;
+    touchFlags.right = wantR;
+    btnL.classList.toggle('pressed', wantL);
+    btnR.classList.toggle('pressed', wantR);
+  }
+
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(ev => {
+    movePad.addEventListener(ev, (e) => {
       e.preventDefault();
-      el.classList.add('pressed');
-      onDown();
-    };
-    const end = (e) => {
-      e.preventDefault();
-      el.classList.remove('pressed');
-      if (onUp) onUp();
-    };
+      updateMovePadFromTouches(e.touches);
+    }, { passive: false });
+  });
+
+  // PCマウスで画面内ボタンをクリックした場合のフォールバック
+  btnL.addEventListener('mousedown', () => { touchFlags.left = true; btnL.classList.add('pressed'); });
+  btnR.addEventListener('mousedown', () => { touchFlags.right = true; btnR.classList.add('pressed'); });
+  window.addEventListener('mouseup', () => {
+    touchFlags.left = false; touchFlags.right = false;
+    btnL.classList.remove('pressed'); btnR.classList.remove('pressed');
+  });
+
+  function bindSimpleTouch(el, onDown, onUp) {
+    const start = (e) => { e.preventDefault(); el.classList.add('pressed'); onDown(); };
+    const end = (e) => { e.preventDefault(); el.classList.remove('pressed'); if (onUp) onUp(); };
     el.addEventListener('touchstart', start, { passive: false });
     el.addEventListener('touchend', end, { passive: false });
     el.addEventListener('touchcancel', end, { passive: false });
@@ -892,189 +445,116 @@
     el.addEventListener('mouseup', end);
     el.addEventListener('mouseleave', end);
   }
-
-  bindTouchBtn(document.getElementById('t-left'), () => { input.left = true; }, () => { input.left = false; });
-  bindTouchBtn(document.getElementById('t-right'), () => { input.right = true; }, () => { input.right = false; });
-  bindTouchBtn(document.getElementById('t-jump'), () => {
-    if (!input.jumpHeld) input.jumpPressed = true;
-    input.jumpHeld = true;
-  }, () => {
-    input.jumpHeld = false;
-  });
-  bindTouchBtn(document.getElementById('btn-retry-touch'), () => { input.retryPressed = true; }, null);
+  bindSimpleTouch(document.getElementById('t-jump'), () => { if (!input.jumpHeld) input.jumpPressed = true; input.jumpHeld = true; }, () => { input.jumpHeld = false; });
+  bindSimpleTouch(document.getElementById('btn-retry-touch'), () => { input.retryPressed = true; }, null);
 
   function applyTouchLayout() {
     const container = document.getElementById('touch-controls');
-    const moveCluster = document.getElementById('cluster-move');
     const actionCluster = document.getElementById('cluster-action');
-
-    const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-    const shouldShow = (gameState.scene !== 'TITLE') && (
-      settings.touchVisible === 'on' || (settings.touchVisible === 'auto' && isTouchDevice)
-    );
-
-    container.classList.toggle('hidden', !shouldShow);
+    const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    const show = (gameState.scene !== 'TITLE') && (settings.touchVisible === 'on' || (settings.touchVisible === 'auto' && isTouch));
+    container.classList.toggle('hidden', !show);
 
     if (settings.btnSide === 'standard') {
-      moveCluster.style.left = '22px';
-      moveCluster.style.right = 'auto';
-      actionCluster.style.right = '24px';
-      actionCluster.style.left = 'auto';
+      movePad.style.left = '22px'; movePad.style.right = 'auto';
+      actionCluster.style.right = '24px'; actionCluster.style.left = 'auto';
     } else {
-      actionCluster.style.left = '24px';
-      actionCluster.style.right = 'auto';
-      moveCluster.style.right = '22px';
-      moveCluster.style.left = 'auto';
+      actionCluster.style.left = '24px'; actionCluster.style.right = 'auto';
+      movePad.style.right = '22px'; movePad.style.left = 'auto';
     }
-
-    let vCss = { top: 'auto', bottom: '22px' };
-    if (settings.btnVpos === 'middle') vCss = { top: '52%', bottom: 'auto' };
-    if (settings.btnVpos === 'top') vCss = { top: '76px', bottom: 'auto' };
-
-    Object.assign(moveCluster.style, vCss);
+    const vCss = settings.btnVpos === 'middle' ? { top: '50%', bottom: 'auto' }
+               : settings.btnVpos === 'top' ? { top: '76px', bottom: 'auto' }
+               : { top: 'auto', bottom: '22px' };
+    Object.assign(movePad.style, vCss);
     Object.assign(actionCluster.style, vCss);
   }
 
   // ==========================================
-  // 5. ゲーム状態・物理演算・エンティティ
+  // ゲーム状態・ステージ・弾幕パターン
   // ==========================================
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
-  const W = 1280;
-  const H = 720;
-
-  const gameState = {
-    scene: 'TITLE',
-    paused: false,
-    shakeTimer: 0,
-    flashAlpha: 0
-  };
+  const gameState = { scene: 'TITLE', paused: false, shakeTimer: 0, flashAlpha: 0 };
 
   const player = {
-    x: 100,
-    y: 500,
-    vx: 0,
-    vy: 0,
-    facing: 1,
-    grounded: false,
-    jumpsLeft: 2,
-    alive: true,
-    animFrame: 0,
-    hitRadius: 4.5, // サイズ変更なし
-    visualW: 24,
-    visualH: 30
+    x: 100, y: 500, vx: 0, vy: 0, facing: 1,
+    grounded: false, jumpsLeft: 2, alive: true, animFrame: 0,
+    hitRadius: 4.5, visualW: 24, visualH: 30
   };
 
-  let particles = [];
-  let bullets = [];
-  let platforms = [];
-  let warps = [];
+  let particles = [], bullets = [], platforms = [], warps = [];
 
   const stage1 = {
-    duration: 35.0, // 耐久時間35秒
-    timer: 35.0,
+    duration: 40.0, // 改善案：時間は40秒のまま
+    timer: 40.0,
     cleared: false,
-    returnWarpActive: false,
     returnWarp: { x: W / 2, y: H / 2, r: 42 },
-    bossX: W / 2,
-    bossY: 130,
-    bossPulse: 0,
-    beatFlash: 0,
-    currentBar: 0
+    bossX: W / 2, bossY: 130,
+    bossPulse: 0, beatFlash: 0
   };
 
-  function spawnParticles(x, y, color, count = 24, speed = 7) {
+  function spawnParticles(x, y, color, count = 20, speed = 6) {
     for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const spd = (0.3 + Math.random() * 0.7) * speed;
-      particles.push({
-        x, y,
-        vx: Math.cos(angle) * spd,
-        vy: Math.sin(angle) * spd,
-        life: 1.0,
-        decay: 0.018 + Math.random() * 0.025,
-        size: 3 + Math.random() * 4,
-        color
-      });
+      const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, decay: 0.02 + Math.random() * 0.02, size: 3 + Math.random() * 4, color });
     }
   }
 
   function killPlayer() {
-    if (!player.alive) return;
-    if (devState.godMode) return;
+    if (!player.alive || devState.godMode) return;
     player.alive = false;
     audio.playDeath();
     audio.playGameOverBGM();
     gameState.shakeTimer = 18;
     gameState.flashAlpha = 0.65;
-    spawnParticles(player.x, player.y, '#ff2a4b', 45, 10);
-    spawnParticles(player.x, player.y, '#ffffff', 20, 6);
-
-    if (saveData) {
-      saveData.deaths++;
-      writeSave();
-      updateHUD();
-    }
+    spawnParticles(player.x, player.y, '#ff2a4b', 40, 9);
+    if (saveData) { saveData.deaths++; writeSave(); updateHUD(); }
   }
 
   // ==========================================
-  // 6. ② ステージ選択画面（ハブマップ）
+  // ステージ選択画面（山テーマ＋3つの空中足場）
   // ==========================================
   function enterHub() {
-    audio.stopAllAudio();
     gameState.scene = 'HUB';
-    bullets = [];
-    particles = [];
+    bullets = []; particles = [];
+    audio.startHubBGM();
 
+    // 改善案：ステージ選択のステージを山にして、3つの空中足場（左・右・中央上段）を配置
     platforms = [
-      { x: 0, y: 630, w: W, h: 90, type: 'ground' },
-      { x: 0, y: 0, w: W, h: 28, type: 'wall' },
-      { x: 0, y: 0, w: 28, h: H, type: 'wall' },
-      { x: W - 28, y: 0, w: 28, h: H, type: 'wall' },
+      { x: 0, y: 630, w: W, h: 90, type: 'mtn_ground' },
+      { x: 0, y: 0, w: W, h: 26, type: 'mtn_wall' },
+      { x: 0, y: 0, w: 26, h: H, type: 'mtn_wall' },
+      { x: W - 26, y: 0, w: 26, h: H, type: 'mtn_wall' },
 
-      { x: 250, y: 555, w: 170, h: 20, type: 'plat' },
-      { x: 555, y: 515, w: 170, h: 20, type: 'plat' },
-      { x: 860, y: 555, w: 170, h: 20, type: 'plat' },
-
-      { x: 340, y: 390, w: 210, h: 20, type: 'plat' },
-      { x: 730, y: 390, w: 210, h: 20, type: 'plat' },
-
-      { x: 510, y: 255, w: 260, h: 22, type: 'boss_plat' }
+      // 3つの空中足場
+      { x: 310, y: 495, w: 210, h: 20, type: 'mtn_plat' }, // 空中足場1（左）
+      { x: 760, y: 495, w: 210, h: 20, type: 'mtn_plat' }, // 空中足場2（右）
+      { x: 515, y: 345, w: 250, h: 22, type: 'mtn_plat' }  // 空中足場3（中央上段・Final用）
     ];
 
-    const all4Cleared = saveData && saveData.cleared[0] && saveData.cleared[1] && saveData.cleared[2] && saveData.cleared[3];
+    const all4 = saveData && saveData.cleared[0] && saveData.cleared[1] && saveData.cleared[2] && saveData.cleared[3];
     warps = [
       { id: 0, x: 185, y: 582, r: 34, locked: false, cleared: saveData ? saveData.cleared[0] : false, kind: 'active' },
       { id: 1, x: 475, y: 582, r: 34, locked: !devState.unlockChains, cleared: saveData ? saveData.cleared[1] : false, kind: 'locked' },
       { id: 2, x: 805, y: 582, r: 34, locked: !devState.unlockChains, cleared: saveData ? saveData.cleared[2] : false, kind: 'locked' },
       { id: 3, x: 1095, y: 582, r: 34, locked: !devState.unlockChains, cleared: saveData ? saveData.cleared[3] : false, kind: 'locked' },
-      { id: 4, x: 640, y: 202, r: 38, locked: !devState.unlockChains && !all4Cleared, cleared: saveData ? saveData.cleared[4] : false, kind: 'final' }
+      { id: 4, x: 640, y: 292, r: 38, locked: !devState.unlockChains && !all4, cleared: saveData ? saveData.cleared[4] : false, kind: 'final' }
     ];
 
-    player.x = 76;
-    player.y = 630 - player.visualH / 2;
-    player.vx = 0;
-    player.vy = 0;
-    player.alive = true;
-    player.jumpsLeft = 2;
-
-    updateHUD();
-    applyTouchLayout();
+    player.x = 76; player.y = 630 - player.visualH / 2;
+    player.vx = 0; player.vy = 0; player.alive = true; player.jumpsLeft = 2;
+    updateHUD(); applyTouchLayout();
   }
 
   // ==========================================
-  // 7. ③ 仮ステージ1（草原テーマ・易しめ調整版）
+  // 第1ステージ（草原テーマ・40秒・全8種類の弾幕パターン）
   // ==========================================
   function enterStage1() {
     gameState.scene = 'STAGE_1';
-    bullets = [];
-    particles = [];
+    bullets = []; particles = [];
     stage1.timer = stage1.duration;
     stage1.cleared = false;
-    stage1.returnWarpActive = false;
-    stage1.bossPulse = 0;
-    stage1.beatFlash = 0;
-    stage1.currentBar = 0;
+    stage1.bossPulse = 0; stage1.beatFlash = 0;
 
     platforms = [
       { x: 0, y: 640, w: W, h: 80, type: 'grass_ground' },
@@ -1086,115 +566,181 @@
       { x: 550, y: 400, w: 180, h: 16, type: 'grass_plat' }
     ];
 
-    player.x = W / 2;
-    player.y = 640 - player.visualH / 2;
-    player.vx = 0;
-    player.vy = 0;
-    player.alive = true;
-    player.jumpsLeft = 2;
+    player.x = W / 2; player.y = 640 - player.visualH / 2;
+    player.vx = 0; player.vy = 0; player.alive = true; player.jumpsLeft = 2;
+    updateHUD(); applyTouchLayout();
 
-    updateHUD();
-    applyTouchLayout();
-
-    audio.startBossBGM((step, bar, idx) => {
+    audio.startMeadowBGM((step, bar, idx) => {
       if (gameState.scene !== 'STAGE_1' || !player.alive || stage1.cleared || gameState.paused) return;
-      stage1.currentBar = bar;
-
       if (idx % 4 === 0) {
         stage1.bossPulse = 1.0;
-        stage1.beatFlash = 0.22;
-        spawnMusicSyncedPattern(bar, idx / 4);
+        stage1.beatFlash = 0.2;
+        spawnMeadowPatterns(bar, idx / 4);
       }
     });
   }
 
-  // 弾サイズは小さくせず維持しつつ、弾数・速度・リズムを易しめに調整
-  function spawnMusicSyncedPattern(bar, beatInBar) {
-    const bx = stage1.bossX;
-    const by = stage1.bossY;
-    const phase = bar % 8;
+  // 全8種類のバラエティ豊かな草原弾幕パターン（約2.5小節ごとに次々変化）
+  function spawnMeadowPatterns(bar, beat) {
+    const bx = stage1.bossX, by = stage1.bossY;
+    const pat = Math.floor(bar / 2) % 8;
+    const addB = (x, y, vx, vy, r, color, glow) => bullets.push({ x, y, vx, vy, r, color, glow });
 
-    if (phase < 2) {
-      const count = 8;
-      const offset = (beatInBar % 2) * (Math.PI / count);
-      for (let i = 0; i < count; i++) {
-        const ang = (Math.PI * 2 / count) * i + offset;
-        bullets.push({ x: bx, y: by, vx: Math.cos(ang) * 3.1, vy: Math.sin(ang) * 3.1, r: 7, color: '#ff4d6d', glow: '#ff758f' });
-      }
-    } else if (phase < 4) {
-      if (beatInBar % 2 === 0) {
-        const baseAng = Math.atan2(player.y - by, player.x - bx);
-        for (let i = -1; i <= 1; i++) {
-          const ang = baseAng + i * 0.24;
-          bullets.push({ x: bx, y: by, vx: Math.cos(ang) * 3.6, vy: Math.sin(ang) * 3.6, r: 7, color: '#ffd166', glow: '#ffe699' });
+    switch (pat) {
+      case 0: { // 1. 草原の花びらリング（交互に開く8方向）
+        const n = 8, off = (beat % 2) * (Math.PI / n);
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 / n) * i + off;
+          addB(bx, by, Math.cos(a) * 3.1, Math.sin(a) * 3.1, 7, '#ff4d6d', '#ffccd5');
         }
+        break;
       }
-      const dropX = 160 + ((beatInBar * 310 + bar * 130) % (W - 320));
-      bullets.push({ x: dropX, y: 36, vx: 0, vy: 3.2, r: 8, color: '#0077b6', glow: '#90e0ef' });
-    } else if (phase < 6) {
-      const count = 10;
-      const spin = bar * 0.3 + beatInBar * 0.2;
-      for (let i = 0; i < count; i++) {
-        const ang = (Math.PI * 2 / count) * i + spin;
-        bullets.push({ x: bx, y: by, vx: Math.cos(ang) * 3.3, vy: Math.sin(ang) * 3.3, r: 6.5, color: '#e63946', glow: '#ffccd5' });
+      case 1: { // 2. 木漏れ日のしずく（上空3点からゆったり落下＋自機狙い単発）
+        for (let k = 0; k < 3; k++) {
+          const dx = 180 + ((bar * 170 + beat * 260 + k * 340) % (W - 360));
+          addB(dx, 36, Math.sin(beat + k) * 0.6, 3.1, 7.5, '#0096c7', '#90e0ef');
+        }
+        if (beat === 0) {
+          const a = Math.atan2(player.y - by, player.x - bx);
+          addB(bx, by, Math.cos(a) * 3.7, Math.sin(a) * 3.7, 7, '#ffd166', '#fff3b0');
+        }
+        break;
       }
-      if (beatInBar % 2 === 0) {
-        const fromLeft = (beatInBar === 0);
-        bullets.push({ x: fromLeft ? 36 : W - 36, y: 622, vx: fromLeft ? 4.2 : -4.2, vy: 0, r: 8, color: '#fb8500', glow: '#ffb703' });
+      case 2: { // 3. そよ風ツインスパイラル（2方向から回転発射）
+        const base = bar * 0.7 + beat * 0.38;
+        for (let arm = 0; arm < 4; arm++) {
+          const a = base + (Math.PI / 2) * arm;
+          addB(bx, by, Math.cos(a) * 3.4, Math.sin(a) * 3.4, 7, '#52b788', '#b7e4c7');
+        }
+        break;
       }
-    } else {
-      const count = 12;
-      const offset = beatInBar * 0.18;
-      for (let i = 0; i < count; i++) {
-        const ang = (Math.PI * 2 / count) * i + offset;
-        bullets.push({ x: bx, y: by, vx: Math.cos(ang) * 3.4, vy: Math.sin(ang) * 3.4, r: 6.5, color: '#7209b7', glow: '#e0aaff' });
+      case 3: { // 4. 扇状3wayステップ（左右に振りながら3way）
+        const swing = Math.sin(bar + beat * 0.8) * 0.45 + Math.PI / 2;
+        for (let i = -1; i <= 1; i++) {
+          const a = swing + i * 0.28;
+          addB(bx, by, Math.cos(a) * 3.6, Math.sin(a) * 3.6, 7, '#f77f00', '#fcbf49');
+        }
+        break;
       }
-      if (beatInBar % 2 === 1) {
-        const aim = Math.atan2(player.y - by, player.x - bx);
-        bullets.push({ x: bx, y: by, vx: Math.cos(aim) * 4.3, vy: Math.sin(aim) * 4.3, r: 7.5, color: '#ffffff', glow: '#ffd166' });
+      case 4: { // 5. 大地の低空リズム弾（左右から交互に転がる＋上空6方向）
+        const fromL = (beat % 2 === 0);
+        addB(fromL ? 36 : W - 36, 622, fromL ? 4.1 : -4.1, 0, 8, '#fb8500', '#ffb703');
+        if (beat % 2 === 0) {
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI * 2 / 6) * i + bar * 0.3;
+            addB(bx, by, Math.cos(a) * 2.9, Math.sin(a) * 2.9, 6.5, '#ff758f', '#ffe5ec');
+          }
+        }
+        break;
+      }
+      case 5: { // 6. 交差クロスウェーブ（左右2つの発射点から斜めに交差）
+        const dir = (beat % 2 === 0) ? 1 : -1;
+        for (let i = -1; i <= 1; i++) {
+          const a = Math.PI / 2 + dir * 0.32 + i * 0.24;
+          addB(bx - 120, by, Math.cos(a) * 3.4, Math.sin(a) * 3.4, 7, '#4361ee', '#4cc9f0');
+          addB(bx + 120, by, Math.cos(Math.PI - a) * 3.4, Math.sin(Math.PI - a) * 3.4, 7, '#7209b7', '#e0aaff');
+        }
+        break;
+      }
+      case 6: { // 7. 花冠ダブルリング（速度の違う2重の輪）
+        const n = 7, off = beat * 0.25;
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 / n) * i + off;
+          addB(bx, by, Math.cos(a) * 3.8, Math.sin(a) * 3.8, 7, '#e63946', '#ffccd5');
+          addB(bx, by, Math.cos(a + 0.22) * 2.6, Math.sin(a + 0.22) * 2.6, 6.5, '#ffd166', '#ffffff');
+        }
+        break;
+      }
+      case 7: { // 8. クライマックス・シンフォニー（10方向リング＋緩やかな自機狙い）
+        const n = 10, off = beat * 0.18;
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 / n) * i + off;
+          addB(bx, by, Math.cos(a) * 3.3, Math.sin(a) * 3.3, 7, '#ff006e', '#ffbe0b');
+        }
+        if (beat === 1 || beat === 3) {
+          const aim = Math.atan2(player.y - by, player.x - bx);
+          addB(bx, by, Math.cos(aim) * 4.1, Math.sin(aim) * 4.1, 7.5, '#ffffff', '#ffd166');
+        }
+        break;
       }
     }
   }
 
   // ==========================================
-  // 8. 開発者モード TAS
+  // TASモード：完全未来予測・絶対無被弾AI
   // ==========================================
   function computeTasInput() {
-    let moveLeft = false;
-    let moveRight = false;
-    let wantJump = false;
+    if (gameState.scene !== 'STAGE_1' || !player.alive || stage1.cleared) {
+      return { moveLeft: false, moveRight: false, wantJump: false };
+    }
 
-    if (gameState.scene === 'STAGE_1' && player.alive && !stage1.cleared) {
-      let repulseX = 0;
-      let repulseY = 0;
-      let dangerNear = false;
+    // 7通りの行動候補（左右移動 × ジャンプ有無）を34フレーム先まで物理シミュレートし、被弾ゼロの最良ルートを選ぶ
+    const actions = [
+      { l: false, r: false, j: false, cost: 0.0 },
+      { l: true,  r: false, j: false, cost: 0.2 },
+      { l: false, r: true,  j: false, cost: 0.2 },
+      { l: false, r: false, j: true,  cost: 1.4 },
+      { l: true,  r: false, j: true,  cost: 1.6 },
+      { l: false, r: true,  j: true,  cost: 1.6 }
+    ];
 
-      for (const b of bullets) {
-        const fx = b.x + b.vx * 12;
-        const fy = b.y + b.vy * 12;
-        const dx = player.x - fx;
-        const dy = player.y - fy;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 135 && dist > 0.1) {
-          const weight = Math.pow((135 - dist) / 135, 2);
-          repulseX += (dx / dist) * weight;
-          repulseY += (dy / dist) * weight;
-          if (dist < 75) dangerNear = true;
+    const horizon = 34;
+    let bestAct = actions[0];
+    let bestScore = -Infinity;
+
+    for (const act of actions) {
+      // ジャンプ不可状態ならジャンプ候補はスキップ
+      if (act.j && !player.grounded && player.jumpsLeft <= 0) continue;
+
+      let sx = player.x, sy = player.y;
+      let svx = act.l ? -4.6 : (act.r ? 4.6 : 0);
+      let svy = player.vy;
+      if (act.j) svy = player.grounded ? -10.2 : -9.2;
+
+      let minClearance = Infinity;
+      let hit = false;
+
+      for (let t = 1; t <= horizon; t++) {
+        // プレイヤー1フレーム予測
+        if (t > 1) {
+          // 1手目以降は惰性減速または中央寄り制御
+          svx *= 0.85;
         }
+        svy = Math.min(svy + 0.46, 11.5);
+        sx = Math.max(36, Math.min(W - 36, sx + svx));
+        sy += svy;
+        if (sy > 640 - 15) { sy = 640 - 15; svy = 0; }
+        if (sy < 38) { sy = 38; svy = 0; }
+
+        // 全弾の t フレーム後の位置との距離チェック
+        for (let i = 0; i < bullets.length; i++) {
+          const b = bullets[i];
+          const bx = b.x + b.vx * t;
+          const by = b.y + b.vy * t;
+          const safeDist = player.hitRadius + b.r * 0.78 + 9; // 十分な安全マージン
+          const dist = Math.hypot(sx - bx, sy - by) - safeDist;
+          if (dist < minClearance) minClearance = dist;
+          if (dist <= 0) { hit = true; break; }
+        }
+        if (hit) break;
       }
 
-      repulseX += ((W / 2) - player.x) * 0.0018;
-      if (repulseX < -0.08) moveLeft = true;
-      if (repulseX > 0.08) moveRight = true;
-      if (dangerNear && repulseY < -0.25 && player.jumpsLeft > 0 && player.vy > -2) {
-        wantJump = true;
+      // 評価スコア：被弾しないことを最優先し、弾との余裕距離を最大化＋中央付近を好む
+      const centerBonus = -Math.abs(sx - W / 2) * 0.04;
+      const groundBonus = (sy > 560) ? 4 : 0;
+      const score = (hit ? -100000 : 0) + Math.min(minClearance, 90) * 12 + centerBonus + groundBonus - act.cost;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestAct = act;
       }
     }
-    return { moveLeft, moveRight, wantJump };
+
+    return { moveLeft: bestAct.l, moveRight: bestAct.r, wantJump: bestAct.j };
   }
 
   // ==========================================
-  // 9. 物理更新
+  // 物理更新ループ
   // ==========================================
   function updatePlayer() {
     if (!player.alive) {
@@ -1205,103 +751,68 @@
       }
       return;
     }
-
     if (input.retryPressed) {
       input.retryPressed = false;
       if (gameState.scene === 'STAGE_1') { enterStage1(); return; }
       if (gameState.scene === 'HUB') { enterHub(); return; }
     }
 
-    let moveL = input.left;
-    let moveR = input.right;
+    let moveL = input.left || touchFlags.left;
+    let moveR = input.right || touchFlags.right;
     let jumpTrig = input.jumpPressed;
     let jumpHold = input.jumpHeld;
 
     if (devState.tasMode) {
       const tas = computeTasInput();
-      moveL = tas.moveLeft;
-      moveR = tas.moveRight;
-      if (tas.wantJump) {
-        jumpTrig = true;
-        jumpHold = true;
-      }
+      moveL = tas.moveLeft; moveR = tas.moveRight;
+      if (tas.wantJump) { jumpTrig = true; jumpHold = true; }
     }
 
     const moveSpeed = 4.6;
-    if (moveL && !moveR) {
-      player.vx = -moveSpeed;
-      player.facing = -1;
-      player.animFrame += 0.25;
-    } else if (moveR && !moveL) {
-      player.vx = moveSpeed;
-      player.facing = 1;
-      player.animFrame += 0.25;
-    } else {
-      player.vx = 0;
-      player.animFrame = 0;
-    }
+    if (moveL && !moveR) { player.vx = -moveSpeed; player.facing = -1; player.animFrame += 0.25; }
+    else if (moveR && !moveL) { player.vx = moveSpeed; player.facing = 1; player.animFrame += 0.25; }
+    else { player.vx = 0; player.animFrame = 0; }
 
     if (jumpTrig) {
       if (player.grounded) {
-        player.vy = -10.2;
-        player.grounded = false;
-        player.jumpsLeft = 1;
+        player.vy = -10.2; player.grounded = false; player.jumpsLeft = 1;
         audio.playJump(false);
-        spawnParticles(player.x, player.y + player.visualH / 2, '#ffffff', 6, 3);
+        spawnParticles(player.x, player.y + 15, '#ffffff', 6, 3);
       } else if (player.jumpsLeft > 0) {
-        player.vy = -9.2;
-        player.jumpsLeft--;
+        player.vy = -9.2; player.jumpsLeft--;
         audio.playJump(true);
-        spawnParticles(player.x, player.y + player.visualH / 2, '#70e0ff', 10, 4);
+        spawnParticles(player.x, player.y + 15, '#70e0ff', 10, 4);
       }
     }
     input.jumpPressed = false;
 
-    if (!jumpHold && player.vy < -3.2) {
-      player.vy *= 0.62;
-    }
-
-    const gravity = 0.46;
-    const maxFall = 11.5;
-    player.vy = Math.min(player.vy + gravity, maxFall);
+    if (!jumpHold && player.vy < -3.2) player.vy *= 0.62;
+    player.vy = Math.min(player.vy + 0.46, 11.5);
 
     player.x += player.vx;
-    const halfW = 10;
-    const halfH = player.visualH / 2;
-
+    const hw = 10, hh = 15;
     for (const p of platforms) {
-      if (p.type === 'plat' || p.type === 'grass_plat') continue;
-      if (player.x + halfW > p.x && player.x - halfW < p.x + p.w &&
-          player.y + halfH > p.y && player.y - halfH < p.y + p.h) {
-        if (player.vx > 0) player.x = p.x - halfW;
-        if (player.vx < 0) player.x = p.x + p.w + halfW;
+      if (p.type.endsWith('_plat')) continue;
+      if (player.x + hw > p.x && player.x - hw < p.x + p.w && player.y + hh > p.y && player.y - hh < p.y + p.h) {
+        if (player.vx > 0) player.x = p.x - hw;
+        if (player.vx < 0) player.x = p.x + p.w + hw;
       }
     }
 
     const prevY = player.y;
     player.y += player.vy;
     player.grounded = false;
-
     for (const p of platforms) {
-      const overlapX = (player.x + halfW > p.x) && (player.x - halfW < p.x + p.w);
-      if (!overlapX) continue;
-
-      if (p.type === 'plat' || p.type === 'grass_plat') {
-        if (player.vy >= 0 && (prevY + halfH) <= p.y + 4 && (player.y + halfH) >= p.y) {
-          player.y = p.y - halfH;
-          player.vy = 0;
-          player.grounded = true;
-          player.jumpsLeft = 2;
+      if (!(player.x + hw > p.x && player.x - hw < p.x + p.w)) continue;
+      if (p.type.endsWith('_plat')) {
+        if (player.vy >= 0 && (prevY + hh) <= p.y + 4 && (player.y + hh) >= p.y) {
+          player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
         }
       } else {
-        if (player.vy >= 0 && (prevY + halfH) <= p.y + 8 && (player.y + halfH) >= p.y) {
-          player.y = p.y - halfH;
-          player.vy = 0;
-          player.grounded = true;
-          player.jumpsLeft = 2;
-        } else if (player.vy < 0 && (prevY - halfH) >= (p.y + p.h - 8) && (player.y - halfH) <= (p.y + p.h)) {
-          player.y = p.y + p.h + halfH;
-          player.vy = 0;
+        if (player.vy >= 0 && (prevY + hh) <= p.y + 8 && (player.y + hh) >= p.y) {
+          player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
+        } else if (player.vy < 0 && (prevY - hh) >= (p.y + p.h - 8) && (player.y - hh) <= (p.y + p.h)) {
+          player.y = p.y + p.h + hh; player.vy = 0;
         }
       }
     }
@@ -1310,456 +821,279 @@
   function updateHub() {
     updatePlayer();
     if (!player.alive) return;
-
     for (const w of warps) {
-      const dist = Math.hypot(player.x - w.x, player.y - w.y);
-      if (dist < w.r + 12) {
+      if (Math.hypot(player.x - w.x, player.y - w.y) < w.r + 12) {
         if (w.locked || w.cleared) continue;
         audio.playWarp();
-        spawnParticles(w.x, w.y, '#06d6a0', 30, 8);
-        if (w.id === 0) {
-          enterStage1();
-          return;
-        } else {
-          alert(`STAGE ${w.id + 1} は現在制作中です！`);
-          player.x = 76;
-          player.y = 630 - player.visualH / 2;
-        }
+        spawnParticles(w.x, w.y, '#06d6a0', 28, 8);
+        if (w.id === 0) { enterStage1(); return; }
+        alert(`STAGE ${w.id + 1} は現在制作中です！`);
+        player.x = 76; player.y = 630 - 15;
       }
     }
   }
 
   function updateStage1() {
     updatePlayer();
-
     if (stage1.bossPulse > 0) stage1.bossPulse = Math.max(0, stage1.bossPulse - 0.05);
     if (stage1.beatFlash > 0) stage1.beatFlash = Math.max(0, stage1.beatFlash - 0.02);
 
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
-      b.x += b.vx;
-      b.y += b.vy;
-
-      if (b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) {
-        bullets.splice(i, 1);
-        continue;
-      }
-
-      if (player.alive && !stage1.cleared) {
-        const d = Math.hypot(player.x - b.x, player.y - b.y);
-        if (d < player.hitRadius + b.r * 0.78) {
-          killPlayer();
-        }
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { bullets.splice(i, 1); continue; }
+      if (player.alive && !stage1.cleared && Math.hypot(player.x - b.x, player.y - b.y) < player.hitRadius + b.r * 0.78) {
+        killPlayer();
       }
     }
 
     if (player.alive && !stage1.cleared) {
       stage1.timer -= 1 / 60;
       if (stage1.timer <= 0) {
-        stage1.timer = 0;
-        stage1.cleared = true;
-        stage1.returnWarpActive = true;
-        bullets = [];
-        audio.stopBGM();
-        audio.playClear();
-        spawnParticles(stage1.returnWarp.x, stage1.returnWarp.y, '#74c69d', 60, 12);
-
-        if (saveData) {
-          saveData.cleared[0] = true;
-          writeSave();
-        }
+        stage1.timer = 0; stage1.cleared = true; bullets = [];
+        audio.stopAll(); audio.playClear();
+        spawnParticles(stage1.returnWarp.x, stage1.returnWarp.y, '#74c69d', 55, 11);
+        if (saveData) { saveData.cleared[0] = true; writeSave(); }
       }
     }
 
-    if (stage1.cleared && stage1.returnWarpActive && player.alive) {
+    if (stage1.cleared && player.alive) {
       const rw = stage1.returnWarp;
       if (Math.hypot(player.x - rw.x, player.y - rw.y) < rw.r + 18) {
-        audio.playWarp();
-        enterHub();
+        audio.playWarp(); enterHub();
       }
     }
   }
 
-  function updateParticles() {
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const pt = particles[i];
-      pt.x += pt.vx;
-      pt.y += pt.vy;
-      pt.vy += 0.15;
-      pt.life -= pt.decay;
-      if (pt.life <= 0) particles.splice(i, 1);
-    }
-    if (gameState.shakeTimer > 0) gameState.shakeTimer--;
-    if (gameState.flashAlpha > 0) gameState.flashAlpha = Math.max(0, gameState.flashAlpha - 0.04);
-  }
-
   // ==========================================
-  // 10. 描画関数群
+  // 描画関数群（山背景＋草原背景＋ワープ＋自機）
   // ==========================================
   function drawKid(x, y, facing, animFrame) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(facing, 1);
-
-    const walkBob = Math.sin(animFrame) * 1.5;
-
+    ctx.save(); ctx.translate(x, y); ctx.scale(facing, 1);
+    const bob = Math.sin(animFrame) * 1.5, stride = Math.sin(animFrame) * 4;
     ctx.fillStyle = '#e63946';
-    ctx.beginPath();
-    ctx.moveTo(-4, -2);
-    ctx.lineTo(-14 - Math.abs(walkBob), 4);
-    ctx.lineTo(-11, 10);
-    ctx.lineTo(-2, 5);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#3a86ff';
-    ctx.fillRect(-7, -2 + walkBob * 0.4, 14, 12);
-
-    ctx.fillStyle = '#8d5524';
-    const stride = Math.sin(animFrame) * 4;
-    ctx.fillRect(-6 + stride, 10, 5, 5);
-    ctx.fillRect(1 - stride, 10, 5, 5);
-
-    ctx.fillStyle = '#ffcdb2';
-    ctx.fillRect(-8, -14 + walkBob * 0.4, 16, 13);
-
-    ctx.fillStyle = '#5c3a21';
-    ctx.fillRect(-9, -16 + walkBob * 0.4, 18, 5);
-    ctx.fillRect(-9, -12 + walkBob * 0.4, 4, 7);
-
-    ctx.fillStyle = '#111';
-    ctx.fillRect(3, -10 + walkBob * 0.4, 2.5, 4);
-
+    ctx.beginPath(); ctx.moveTo(-4,-2); ctx.lineTo(-14-Math.abs(bob),4); ctx.lineTo(-11,10); ctx.lineTo(-2,5); ctx.fill();
+    ctx.fillStyle = '#3a86ff'; ctx.fillRect(-7, -2 + bob * 0.4, 14, 12);
+    ctx.fillStyle = '#8d5524'; ctx.fillRect(-6 + stride, 10, 5, 5); ctx.fillRect(1 - stride, 10, 5, 5);
+    ctx.fillStyle = '#ffcdb2'; ctx.fillRect(-8, -14 + bob * 0.4, 16, 13);
+    ctx.fillStyle = '#5c3a21'; ctx.fillRect(-9, -16 + bob * 0.4, 18, 5); ctx.fillRect(-9, -12 + bob * 0.4, 4, 7);
+    ctx.fillStyle = '#111'; ctx.fillRect(3, -10 + bob * 0.4, 2.5, 4);
     ctx.restore();
 
     if (settings.showHitbox) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, player.hitRadius, 0, Math.PI * 2);
-      ctx.fillStyle = devState.godMode ? '#06d6a0' : '#ff1e42';
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.restore();
+      ctx.beginPath(); ctx.arc(x, y, player.hitRadius, 0, Math.PI * 2);
+      ctx.fillStyle = devState.godMode ? '#06d6a0' : '#ff1e42'; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
   }
 
   function drawPlatforms() {
     for (const p of platforms) {
       if (p.type === 'grass_ground') {
-        ctx.fillStyle = '#5c3d2e';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#40916c';
-        ctx.fillRect(p.x, p.y, p.w, 16);
-        ctx.fillStyle = '#74c69d';
-        ctx.fillRect(p.x, p.y, p.w, 5);
+        ctx.fillStyle = '#5c3d2e'; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#40916c'; ctx.fillRect(p.x, p.y, p.w, 16);
+        ctx.fillStyle = '#74c69d'; ctx.fillRect(p.x, p.y, p.w, 5);
       } else if (p.type === 'grass_wall') {
-        ctx.fillStyle = '#2d6a4f';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#2d6a4f'; ctx.fillRect(p.x, p.y, p.w, p.h);
       } else if (p.type === 'grass_plat') {
-        ctx.fillStyle = '#6f4e37';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#52b788';
-        ctx.fillRect(p.x, p.y, p.w, 6);
-      } else if (p.type === 'ground') {
-        ctx.fillStyle = '#1e2438';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#3d5a80';
-        ctx.fillRect(p.x, p.y, p.w, 6);
-      } else if (p.type === 'wall') {
-        ctx.fillStyle = '#161a29';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.strokeStyle = '#2b3452';
-        ctx.strokeRect(p.x, p.y, p.w, p.h);
-      } else if (p.type === 'boss_plat') {
-        ctx.fillStyle = '#3b1d36';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.strokeStyle = '#ff4d6d';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(p.x, p.y, p.w, p.h);
-      } else {
-        ctx.fillStyle = '#2b3554';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#64dfdf';
-        ctx.fillRect(p.x, p.y, p.w, 4);
+        ctx.fillStyle = '#6f4e37'; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#52b788'; ctx.fillRect(p.x, p.y, p.w, 6);
+      } else if (p.type === 'mtn_ground') {
+        ctx.fillStyle = '#2b2d42'; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#5c677d'; ctx.fillRect(p.x, p.y, p.w, 12);
+        ctx.fillStyle = '#8d99ae'; ctx.fillRect(p.x, p.y, p.w, 4);
+      } else if (p.type === 'mtn_wall') {
+        ctx.fillStyle = '#1d2030'; ctx.fillRect(p.x, p.y, p.w, p.h);
+      } else if (p.type === 'mtn_plat') {
+        // 山の空中岩棚足場
+        ctx.fillStyle = '#4a4e69'; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#9a8c98'; ctx.fillRect(p.x, p.y, p.w, 5);
+        ctx.strokeStyle = '#22223b'; ctx.strokeRect(p.x, p.y, p.w, p.h);
       }
     }
   }
 
   function drawSpriteWarp(x, y, r, time, frames, locked, cleared) {
-    ctx.save();
-    ctx.translate(x, y);
+    ctx.save(); ctx.translate(x, y);
     if (cleared) ctx.globalAlpha = 0.32;
-
-    const frameIdx = Math.floor(time * 9) % frames.length;
-    const sprite = frames[frameIdx];
-
+    const sprite = frames[Math.floor(time * 9) % frames.length];
     ctx.imageSmoothingEnabled = false;
     const size = r * 2.15;
     ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
 
     if (locked) {
-      ctx.strokeStyle = '#adb5bd';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.85, -r * 0.85);
-      ctx.lineTo(r * 0.85, r * 0.85);
-      ctx.moveTo(r * 0.85, -r * 0.85);
-      ctx.lineTo(-r * 0.85, r * 0.85);
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(-10, -4, 20, 16);
-      ctx.strokeStyle = '#e9ecef';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, -5, 7, Math.PI, 0);
-      ctx.stroke();
+      ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-r*0.85,-r*0.85); ctx.lineTo(r*0.85,r*0.85); ctx.moveTo(r*0.85,-r*0.85); ctx.lineTo(-r*0.85,r*0.85); ctx.stroke();
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(-10, -4, 20, 16);
+      ctx.strokeStyle = '#e9ecef'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -5, 7, Math.PI, 0); ctx.stroke();
     }
     ctx.restore();
   }
 
-  function drawHub(time) {
-    ctx.fillStyle = '#0e121d';
-    ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
-    ctx.lineWidth = 1;
-    for (let gx = 0; gx < W; gx += 40) {
-      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-    }
-    for (let gy = 0; gy < H; gy += 40) {
-      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  function drawMountainHub(time) {
+    // 幻想的な夕暮れ〜山頂の空グラデーション
+    const sky = ctx.createLinearGradient(0, 0, 0, 630);
+    sky.addColorStop(0, '#141e30');
+    sky.addColorStop(0.55, '#3b4d7a');
+    sky.addColorStop(1, '#8d99ae');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+    // 遠い連山と雪化粧の山頂
+    ctx.fillStyle = '#25324b';
+    ctx.beginPath();
+    ctx.moveTo(0, 630); ctx.lineTo(220, 270); ctx.lineTo(470, 630);
+    ctx.lineTo(640, 180); ctx.lineTo(840, 630); ctx.lineTo(1080, 250); ctx.lineTo(W, 630);
+    ctx.fill();
+
+    // 中央主峰の雪キャップ
+    ctx.fillStyle = 'rgba(237, 242, 244, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(640, 180); ctx.lineTo(592, 280); ctx.lineTo(622, 265); ctx.lineTo(640, 290); ctx.lineTo(662, 265); ctx.lineTo(688, 280);
+    ctx.closePath(); ctx.fill();
+
+    // 雲海
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 260 + time * 12) % (W + 240)) - 120;
+      ctx.beginPath(); ctx.ellipse(cx, 540 + (i % 2) * 35, 95, 22, 0, 0, Math.PI * 2); ctx.fill();
     }
 
     drawPlatforms();
-
     for (const w of warps) {
-      const frames = w.locked
-        ? warpSprites.locked
-        : (w.kind === 'final' ? warpSprites.final : warpSprites.active);
+      const frames = w.locked ? warpSprites.locked : (w.kind === 'final' ? warpSprites.final : warpSprites.active);
       drawSpriteWarp(w.x, w.y, w.r, time, frames, w.locked, w.cleared);
     }
-
-    if (player.alive) {
-      drawKid(player.x, player.y, player.facing, player.animFrame);
-    }
-  }
-
-  function drawGrassBackground(time) {
-    const sky = ctx.createLinearGradient(0, 0, 0, 640);
-    sky.addColorStop(0, '#4ea8de');
-    sky.addColorStop(0.65, '#90e0ef');
-    sky.addColorStop(1, '#caf0f8');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.fillStyle = 'rgba(255, 243, 176, 0.9)';
-    ctx.beginPath();
-    ctx.arc(1090, 115, 48, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    for (let i = 0; i < 5; i++) {
-      const cx = ((i * 310 + time * 18) % (W + 220)) - 110;
-      const cy = 95 + (i % 2) * 55;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 26, 0, Math.PI * 2);
-      ctx.arc(cx + 24, cy - 8, 32, 0, Math.PI * 2);
-      ctx.arc(cx + 52, cy, 24, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = '#74c69d';
-    ctx.beginPath();
-    ctx.moveTo(0, 640);
-    ctx.lineTo(190, 410);
-    ctx.lineTo(420, 640);
-    ctx.lineTo(680, 380);
-    ctx.lineTo(960, 640);
-    ctx.lineTo(1180, 440);
-    ctx.lineTo(W, 640);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = '#40916c';
-    ctx.lineWidth = 3;
-    for (let gx = 40; gx < W - 40; gx += 36) {
-      const sway = Math.sin(time * 3 + gx * 0.05) * 6;
-      ctx.beginPath();
-      ctx.moveTo(gx, 640);
-      ctx.lineTo(gx + sway, 616);
-      ctx.stroke();
-    }
-
-    if (stage1.beatFlash > 0) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${stage1.beatFlash * 0.3})`;
-      ctx.fillRect(0, 0, W, H);
-    }
+    if (player.alive) drawKid(player.x, player.y, player.facing, player.animFrame);
   }
 
   function drawStage1(time) {
-    drawGrassBackground(time);
+    // 草原背景
+    const sky = ctx.createLinearGradient(0, 0, 0, 640);
+    sky.addColorStop(0, '#4ea8de'); sky.addColorStop(0.65, '#90e0ef'); sky.addColorStop(1, '#caf0f8');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(255, 243, 176, 0.9)';
+    ctx.beginPath(); ctx.arc(1090, 115, 48, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 310 + time * 18) % (W + 220)) - 110, cy = 95 + (i % 2) * 55;
+      ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.arc(cx + 24, cy - 8, 32, 0, Math.PI * 2); ctx.arc(cx + 52, cy, 24, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = '#74c69d';
+    ctx.beginPath(); ctx.moveTo(0,640); ctx.lineTo(190,410); ctx.lineTo(420,640); ctx.lineTo(680,380); ctx.lineTo(960,640); ctx.lineTo(1180,440); ctx.lineTo(W,640); ctx.fill();
+
+    ctx.strokeStyle = '#40916c'; ctx.lineWidth = 3;
+    for (let gx = 40; gx < W - 40; gx += 36) {
+      const sway = Math.sin(time * 3 + gx * 0.05) * 6;
+      ctx.beginPath(); ctx.moveTo(gx, 640); ctx.lineTo(gx + sway, 616); ctx.stroke();
+    }
+
+    if (stage1.beatFlash > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${stage1.beatFlash * 0.25})`; ctx.fillRect(0, 0, W, H);
+    }
+
     drawPlatforms();
 
     if (!stage1.cleared) {
-      ctx.save();
-      ctx.translate(stage1.bossX, stage1.bossY);
-      const scale = 1 + stage1.bossPulse * 0.24;
-      ctx.scale(scale, scale);
-
+      ctx.save(); ctx.translate(stage1.bossX, stage1.bossY);
+      const sc = 1 + stage1.bossPulse * 0.24; ctx.scale(sc, sc);
       const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 75);
-      aura.addColorStop(0, 'rgba(255, 77, 109, 0.85)');
-      aura.addColorStop(1, 'rgba(255, 77, 109, 0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, 0, 75, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.rotate(time * 1.5);
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(-28, -28, 56, 56);
-      ctx.rotate(-time * 3.0);
-      ctx.strokeStyle = '#0077b6';
-      ctx.strokeRect(-22, -22, 44, 44);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fill();
+      aura.addColorStop(0, 'rgba(255, 77, 109, 0.85)'); aura.addColorStop(1, 'rgba(255, 77, 109, 0)');
+      ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 75, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(time * 1.5); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.strokeRect(-28, -28, 56, 56);
+      ctx.rotate(-time * 3.0); ctx.strokeStyle = '#0077b6'; ctx.strokeRect(-22, -22, 44, 44);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
     ctx.textAlign = 'center';
     if (stage1.cleared) {
-      ctx.font = '900 48px sans-serif';
-      ctx.fillStyle = '#1b4332';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 6;
-      ctx.strokeText('CLEAR!', W / 2, H / 2 - 92);
-      ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
-
+      ctx.font = '900 48px sans-serif'; ctx.fillStyle = '#1b4332'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6;
+      ctx.strokeText('CLEAR!', W / 2, H / 2 - 92); ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
       const rw = stage1.returnWarp;
-      drawSpriteWarp(rw.x, rw.y, rw.r, time, warpSprites.returnHub, false, false);
+      drawSpriteWarp(rw.x, rw.y, rw.r, time, warpSprites.retHub, false, false);
     } else {
       ctx.font = '900 42px monospace';
       ctx.fillStyle = stage1.timer <= 5.0 ? '#d90429' : '#081c15';
       ctx.fillText(stage1.timer.toFixed(2), W / 2, 68);
-
       const ratio = Math.max(0, stage1.timer / stage1.duration);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(W / 2 - 180, 78, 360, 7);
-      ctx.fillStyle = '#2d6a4f';
-      ctx.fillRect(W / 2 - 180, 78, 360 * ratio, 7);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(W / 2 - 180, 78, 360, 7);
+      ctx.fillStyle = '#2d6a4f'; ctx.fillRect(W / 2 - 180, 78, 360 * ratio, 7);
     }
 
     for (const b of bullets) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
-      ctx.fillStyle = b.glow;
-      ctx.globalAlpha = 0.45;
-      ctx.fill();
-
-      ctx.globalAlpha = 1.0;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = b.color;
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.restore();
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
+      ctx.fillStyle = b.glow; ctx.globalAlpha = 0.45; ctx.fill();
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = b.color; ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff'; ctx.fill();
     }
 
     if (player.alive) {
       drawKid(player.x, player.y, player.facing, player.animFrame);
     } else {
-      ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
-      ctx.fillRect(0, H / 2 - 65, W, 130);
-      ctx.font = '900 56px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ff4d6d';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.62)'; ctx.fillRect(0, H / 2 - 65, W, 130);
+      ctx.font = '900 56px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff4d6d';
       ctx.fillText('GAME OVER', W / 2, H / 2 + 8);
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = '#ffd166';
       ctx.fillText('Press [R] or Tap RETRY', W / 2, H / 2 + 44);
-      ctx.restore();
     }
   }
 
   function render(nowMs) {
     const time = nowMs / 1000;
-
     if (!gameState.paused) {
       if (gameState.scene === 'HUB') updateHub();
       else if (gameState.scene === 'STAGE_1') updateStage1();
-      updateParticles();
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.15; pt.life -= pt.decay;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      if (gameState.shakeTimer > 0) gameState.shakeTimer--;
+      if (gameState.flashAlpha > 0) gameState.flashAlpha = Math.max(0, gameState.flashAlpha - 0.04);
     }
 
     ctx.save();
-    if (gameState.shakeTimer > 0) {
-      const sx = (Math.random() - 0.5) * 14;
-      const sy = (Math.random() - 0.5) * 14;
-      ctx.translate(sx, sy);
-    }
-
-    if (gameState.scene === 'HUB') drawHub(time);
+    if (gameState.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+    if (gameState.scene === 'HUB') drawMountainHub(time);
     else if (gameState.scene === 'STAGE_1') drawStage1(time);
-    else {
-      ctx.fillStyle = '#0b0d14';
-      ctx.fillRect(0, 0, W, H);
-    }
+    else { ctx.fillStyle = '#0b0d14'; ctx.fillRect(0, 0, W, H); }
 
     for (const pt of particles) {
-      ctx.globalAlpha = Math.max(0, pt.life);
-      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color;
       ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
     }
-    ctx.globalAlpha = 1.0;
-
+    ctx.globalAlpha = 1;
     if (gameState.flashAlpha > 0) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${gameState.flashAlpha})`;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(255, 255, 255, ${gameState.flashAlpha})`; ctx.fillRect(0, 0, W, H);
     }
-
     ctx.restore();
     requestAnimationFrame(render);
   }
 
   // ==========================================
-  // 11. UI・ボタンイベント制御
+  // UI・モーダル制御
   // ==========================================
-  function updateTitleButtons() {
-    document.getElementById('btn-continue').disabled = !saveData;
-  }
-
   function updateHUD() {
     const hud = document.getElementById('hud-bar');
-    if (gameState.scene === 'TITLE') {
-      hud.classList.add('hidden');
-      return;
-    }
-    hud.classList.remove('hidden');
+    hud.classList.toggle('hidden', gameState.scene === 'TITLE');
     document.getElementById('hud-deaths').textContent = `DEATHS: ${saveData ? saveData.deaths : 0}`;
     document.getElementById('hud-dev-badge').classList.toggle('hidden', !devState.unlocked);
+    document.getElementById('hud-tas-badge').classList.toggle('hidden', !devState.tasMode);
   }
 
   function showTitleScreen() {
-    audio.stopAllAudio();
-    gameState.scene = 'TITLE';
-    gameState.paused = false;
+    audio.stopAll();
+    gameState.scene = 'TITLE'; gameState.paused = false;
     document.getElementById('title-screen').classList.remove('hidden');
     document.getElementById('title-screen').classList.add('active');
-    updateTitleButtons();
-    updateHUD();
-    applyTouchLayout();
+    document.getElementById('btn-continue').disabled = !saveData;
+    updateHUD(); applyTouchLayout();
   }
-
   function hideTitleScreen() {
     document.getElementById('title-screen').classList.add('hidden');
     document.getElementById('title-screen').classList.remove('active');
@@ -1767,32 +1101,15 @@
 
   document.getElementById('btn-start').addEventListener('click', () => {
     audio.init();
-    if (saveData) {
-      document.getElementById('overwrite-modal').classList.remove('hidden');
-    } else {
-      createNewSave();
-      hideTitleScreen();
-      enterHub();
-    }
+    if (saveData) document.getElementById('overwrite-modal').classList.remove('hidden');
+    else { createNewSave(); hideTitleScreen(); enterHub(); }
   });
-
-  document.getElementById('btn-overwrite-cancel').addEventListener('click', () => {
-    document.getElementById('overwrite-modal').classList.add('hidden');
-  });
-
+  document.getElementById('btn-overwrite-cancel').addEventListener('click', () => document.getElementById('overwrite-modal').classList.add('hidden'));
   document.getElementById('btn-overwrite-confirm').addEventListener('click', () => {
     document.getElementById('overwrite-modal').classList.add('hidden');
-    createNewSave();
-    hideTitleScreen();
-    enterHub();
+    createNewSave(); hideTitleScreen(); enterHub();
   });
-
-  document.getElementById('btn-continue').addEventListener('click', () => {
-    audio.init();
-    if (!saveData) return;
-    hideTitleScreen();
-    enterHub();
-  });
+  document.getElementById('btn-continue').addEventListener('click', () => { audio.init(); if (saveData) { hideTitleScreen(); enterHub(); } });
 
   function openSettingsModal() {
     gameState.paused = true;
@@ -1801,90 +1118,55 @@
     document.getElementById('opt-btn-vpos').value = settings.btnVpos;
     document.getElementById('opt-sound').value = settings.sound;
     document.getElementById('opt-hitbox').checked = settings.showHitbox;
-
     document.getElementById('dev-god').checked = devState.godMode;
     document.getElementById('dev-tas').checked = devState.tasMode;
     document.getElementById('dev-unlock-chains').checked = devState.unlockChains;
-
     document.getElementById('settings-modal').classList.remove('hidden');
   }
 
   document.getElementById('gear-btn').addEventListener('click', openSettingsModal);
+  document.getElementById('btn-close-settings').addEventListener('click', () => { document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; });
 
-  document.getElementById('btn-close-settings').addEventListener('click', () => {
-    document.getElementById('settings-modal').classList.add('hidden');
-    gameState.paused = false;
-  });
-
-  document.getElementById('opt-touch-visible').addEventListener('change', (e) => {
-    settings.touchVisible = e.target.value; writeSettings();
-  });
-  document.getElementById('opt-btn-side').addEventListener('change', (e) => {
-    settings.btnSide = e.target.value; writeSettings();
-  });
-  document.getElementById('opt-btn-vpos').addEventListener('change', (e) => {
-    settings.btnVpos = e.target.value; writeSettings();
-  });
-  document.getElementById('opt-sound').addEventListener('change', (e) => {
+  document.getElementById('opt-touch-visible').addEventListener('change', e => { settings.touchVisible = e.target.value; writeSettings(); });
+  document.getElementById('opt-btn-side').addEventListener('change', e => { settings.btnSide = e.target.value; writeSettings(); });
+  document.getElementById('opt-btn-vpos').addEventListener('change', e => { settings.btnVpos = e.target.value; writeSettings(); });
+  document.getElementById('opt-sound').addEventListener('change', e => {
     settings.sound = e.target.value;
-    if (settings.sound === 'off') audio.stopAllAudio();
+    if (settings.sound === 'off') audio.stopAll();
+    else if (gameState.scene === 'HUB') audio.startHubBGM();
     writeSettings();
   });
-  document.getElementById('opt-hitbox').addEventListener('change', (e) => {
-    settings.showHitbox = e.target.checked; writeSettings();
-  });
+  document.getElementById('opt-hitbox').addEventListener('change', e => { settings.showHitbox = e.target.checked; writeSettings(); });
 
   document.getElementById('btn-dev-unlock').addEventListener('click', () => {
-    const val = document.getElementById('dev-pass-input').value.trim();
-    const msg = document.getElementById('dev-pass-msg');
-    if (val === DEV_PASS) {
+    if (document.getElementById('dev-pass-input').value.trim() === DEV_PASS) {
       devState.unlocked = true;
       document.getElementById('dev-lock-box').classList.add('hidden');
       document.getElementById('dev-panel-box').classList.remove('hidden');
       document.getElementById('gear-btn').classList.add('dev-active');
       updateHUD();
     } else {
-      msg.textContent = 'パスワードが違います。';
+      document.getElementById('dev-pass-msg').textContent = 'パスワードが違います。';
     }
   });
 
-  document.getElementById('dev-god').addEventListener('change', (e) => { devState.godMode = e.target.checked; });
-  document.getElementById('dev-tas').addEventListener('change', (e) => { devState.tasMode = e.target.checked; });
-  document.getElementById('dev-unlock-chains').addEventListener('change', (e) => {
-    devState.unlockChains = e.target.checked;
-    if (gameState.scene === 'HUB') enterHub();
-  });
+  document.getElementById('dev-god').addEventListener('change', e => { devState.godMode = e.target.checked; });
+  document.getElementById('dev-tas').addEventListener('change', e => { devState.tasMode = e.target.checked; updateHUD(); });
+  document.getElementById('dev-unlock-chains').addEventListener('change', e => { devState.unlockChains = e.target.checked; if (gameState.scene === 'HUB') enterHub(); });
 
   document.getElementById('dev-warp-hub').addEventListener('click', () => {
-    if (!saveData) createNewSave();
-    hideTitleScreen();
-    document.getElementById('settings-modal').classList.add('hidden');
-    gameState.paused = false;
-    enterHub();
+    if (!saveData) createNewSave(); hideTitleScreen(); document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; enterHub();
   });
-
   document.getElementById('dev-warp-s1').addEventListener('click', () => {
-    if (!saveData) createNewSave();
-    hideTitleScreen();
-    document.getElementById('settings-modal').classList.add('hidden');
-    gameState.paused = false;
-    enterStage1();
+    if (!saveData) createNewSave(); hideTitleScreen(); document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; enterStage1();
   });
-
   document.getElementById('dev-reset-save').addEventListener('click', () => {
-    localStorage.removeItem(SAVE_KEY);
-    saveData = null;
-    updateTitleButtons();
-    alert('セーブデータを削除しました。');
+    localStorage.removeItem(SAVE_KEY); saveData = null; document.getElementById('btn-continue').disabled = true; alert('セーブデータを削除しました。');
   });
-
-  document.getElementById('btn-to-title').addEventListener('click', () => {
-    document.getElementById('settings-modal').classList.add('hidden');
-    showTitleScreen();
-  });
+  document.getElementById('btn-to-title').addEventListener('click', () => { document.getElementById('settings-modal').classList.add('hidden'); showTitleScreen(); });
 
   loadStorage();
-  updateTitleButtons();
+  document.getElementById('btn-continue').disabled = !saveData;
   applyTouchLayout();
   requestAnimationFrame(render);
 })();
