@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>I Wanna Be The Survivor (体験版)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background-color: #090a0f;
+    color: #fff;
+    font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    max-width: 177.78vh; /* 16:9 維持 */
+    max-height: 56.25vw;
+    background: #11131c;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* スマホ縦画面警告オーバーレイ */
+  #portrait-warning {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 10, 15, 0.96);
+    z-index: 9999;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 24px;
+  }
+  #portrait-warning .icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    animation: rotatePhone 2s infinite ease-in-out;
+  }
+  @keyframes rotatePhone {
+    0%, 20% { transform: rotate(0deg); }
+    50%, 80% { transform: rotate(-90deg); }
+    100% { transform: rotate(0deg); }
+  }
+  @media screen and (orientation: portrait) and (max-width: 900px) {
+    #portrait-warning {
+      display: flex;
+    }
+  }
+
+  /* 共通UIオーバーレイ */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+  }
+  .overlay.active {
+    pointer-events: auto;
+  }
+  .hidden {
+    display: none !important;
+  }
+
+  /* タイトル画面 */
+  #title-screen {
+    background: radial-gradient(circle at center, #1b2036 0%, #0b0d14 100%);
+  }
+  .title-badge {
+    background: #e63946;
+    color: #fff;
+    font-size: clamp(11px, 1.5vw, 15px);
+    font-weight: bold;
+    padding: 4px 14px;
+    border-radius: 20px;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+    box-shadow: 0 0 15px rgba(230, 57, 70, 0.6);
+  }
+  .game-title {
+    font-size: clamp(24px, 4.8vw, 54px);
+    font-weight: 900;
+    text-align: center;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+    text-shadow: 0 4px 0 #7a121b, 0 0 25px rgba(255, 70, 85, 0.5);
+    margin-bottom: 6px;
+  }
+  .game-subtitle {
+    font-size: clamp(14px, 2.2vw, 24px);
+    color: #ffd166;
+    font-weight: 800;
+    margin-bottom: 32px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+  }
+  .menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: clamp(200px, 28vw, 300px);
+  }
+  .btn {
+    background: linear-gradient(180deg, #2b324d 0%, #1a1f33 100%);
+    border: 2px solid #5c6b9c;
+    color: #fff;
+    font-size: clamp(16px, 2.2vw, 22px);
+    font-weight: 800;
+    padding: 12px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
+    text-align: center;
+    letter-spacing: 0.08em;
+  }
+  .btn:hover:not(:disabled) {
+    border-color: #ffd166;
+    box-shadow: 0 0 18px rgba(255, 209, 102, 0.4);
+    transform: translateY(-2px);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* 右上歯車ボタン */
+  #gear-btn {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: clamp(38px, 4.5vw, 48px);
+    height: clamp(38px, 4.5vw, 48px);
+    background: rgba(25, 30, 48, 0.85);
+    border: 2px solid #5c6b9c;
+    border-radius: 50%;
+    color: #fff;
+    font-size: clamp(20px, 2.5vw, 26px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    z-index: 50;
+    transition: transform 0.3s, border-color 0.2s;
+  }
+  #gear-btn:hover {
+    transform: rotate(60deg);
+    border-color: #ffd166;
+  }
+  #gear-btn.dev-active {
+    border-color: #06d6a0;
+    box-shadow: 0 0 14px rgba(6, 214, 160, 0.6);
+  }
+
+  /* モーダル（上書き確認・設定＆開発者モード） */
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 7, 12, 0.82);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+  }
+  .modal-box {
+    background: #171b2b;
+    border: 2px solid #5c6b9c;
+    border-radius: 12px;
+    padding: 22px 26px;
+    width: min(90%, 480px);
+    max-height: 88vh;
+    overflow-y: auto;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+  }
+  .modal-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: #ffd166;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #2f3754;
+    padding-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-text {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #d8deeb;
+    margin-bottom: 18px;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+  }
+  .btn-sm {
+    padding: 8px 16px;
+    font-size: 14px;
+    border-radius: 6px;
+    border: 1px solid #5c6b9c;
+    background: #252c45;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .btn-sm.danger {
+    background: #9e2a2b;
+    border-color: #e63946;
+  }
+  .btn-sm.primary {
+    background: #1d6f5c;
+    border-color: #06d6a0;
+  }
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #252b42;
+    font-size: 14px;
+  }
+  .dev-section {
+    margin-top: 14px;
+    padding: 12px;
+    background: rgba(6, 214, 160, 0.08);
+    border: 1px solid rgba(6, 214, 160, 0.4);
+    border-radius: 8px;
+  }
+  .dev-section h4 {
+    color: #06d6a0;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  input[type="password"], select {
+    background: #0d101a;
+    border: 1px solid #5c6b9c;
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 14px;
+  }
+
+  /* タッチ操作UI（設計図準拠：透明かつ見分けやすいボタン） */
+  #touch-controls {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .touch-cluster {
+    position: absolute;
+    display: flex;
+    gap: 14px;
+    pointer-events: none;
+  }
+  .touch-btn {
+    pointer-events: auto;
+    width: clamp(58px, 8.5vw, 82px);
+    height: clamp(58px, 8.5vw, 82px);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    border: 2px solid rgba(255, 255, 255, 0.42);
+    color: rgba(255, 255, 255, 0.9);
+    font-size: clamp(16px, 2.2vw, 22px);
+    font-weight: 900;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    touch-action: none;
+  }
+  .touch-btn span {
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.85;
+    margin-top: 2px;
+  }
+  .touch-btn.pressed {
+    background: rgba(255, 209, 102, 0.38);
+    border-color: #ffd166;
+    transform: scale(0.94);
+  }
+  #btn-retry-touch {
+    position: absolute;
+    top: 14px;
+    right: 72px;
+    width: auto;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 19px;
+    font-size: 13px;
+  }
+
+  /* ステージ上部の簡易HUD */
+  #hud-bar {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    font-size: clamp(12px, 1.5vw, 15px);
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 25;
+    text-shadow: 0 2px 4px #000;
+  }
+  .hud-pill {
+    background: rgba(15, 18, 28, 0.78);
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 5px 12px;
+    border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+
+<div id="portrait-warning">
+  <div class="icon">📱</div>
+  <h2>横画面にしてプレイしてください</h2>
+  <p style="margin-top:8px; color:#aab4cf; font-size:14px;">スマホ・タブレット操作時は横向き画面に最適化されています。</p>
+</div>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+  <!-- 右上歯車（設定・開発者モード） -->
+  <button id="gear-btn" title="設定 / 開発者モード">⚙</button>
+
+  <!-- HUD -->
+  <div id="hud-bar" class="hidden">
+    <div class="hud-pill" id="hud-stage">STAGE: HUB</div>
+    <div class="hud-pill" id="hud-deaths">DEATHS: 0</div>
+    <div class="hud-pill hidden" id="hud-dev-badge" style="color:#06d6a0; border-color:#06d6a0;">DEV MODE</div>
+  </div>
+
+  <!-- ① タイトル画面 -->
+  <div id="title-screen" class="overlay active">
+    <div class="title-badge">TRIAL VERSION / 開発中ビルド</div>
+    <h1 class="game-title">I Wanna Be The Survivor</h1>
+    <div class="game-subtitle">(体験版)</div>
+    <div class="menu-buttons">
+      <button class="btn" id="btn-start">START</button>
+      <button class="btn" id="btn-continue" disabled>CONTINUE</button>
+    </div>
+    <p style="position:absolute; bottom:16px; font-size:12px; color:#7c88a8;">
+      PC操作: [←][→]移動 / [Z][Shift][Space]2段ジャンプ / [R]リトライ / [Esc]タイトルへ
+    </p>
+  </div>
+
+  <!-- タッチ操作コントローラー -->
+  <div id="touch-controls" class="hidden">
+    <button class="touch-btn" id="btn-retry-touch">↻ RETRY (R)</button>
+    <div class="touch-cluster" id="cluster-move">
+      <div class="touch-btn" id="t-left">◀<span>LEFT</span></div>
+      <div class="touch-btn" id="t-right">▶<span>RIGHT</span></div>
+    </div>
+    <div class="touch-cluster" id="cluster-action">
+      <div class="touch-btn" id="t-jump">▲<span>JUMP</span></div>
+    </div>
+  </div>
+
+  <!-- セーブデータ上書き確認モーダル -->
+  <div id="overwrite-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-title">⚠ セーブデータの確認</div>
+      <p class="modal-text">
+        既存のセーブデータが見つかりました。<br>
+        「START」で始めると進行状況が初期化（上書き）されます。よろしいですか？
+      </p>
+      <div class="modal-actions">
+        <button class="btn-sm" id="btn-overwrite-cancel">キャンセル</button>
+        <button class="btn-sm danger" id="btn-overwrite-confirm">上書きして開始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定 ＆ 開発者モード モーダル -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span>⚙ 設定 & 開発者モード</span>
+        <button class="btn-sm" id="btn-close-settings">✕</button>
+      </div>
+
+      <div class="setting-row">
+        <span>タッチ操作ボタン表示</span>
+        <select id="opt-touch-visible">
+          <option value="auto">自動（タッチ端末で表示）</option>
+          <option value="on">常に表示</option>
+          <option value="off">非表示</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>操作ボタンの左右配置</span>
+        <select id="opt-btn-side">
+          <option value="standard">左: 移動 / 右: ジャンプ</option>
+          <option value="swapped">左: ジャンプ / 右: 移動</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>操作ボタンの高さ位置</span>
+        <select id="opt-btn-vpos">
+          <option value="bottom">下部（標準）</option>
+          <option value="middle">中央寄り（高め）</option>
+          <option value="top">上部</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>BGM・効果音</span>
+        <select id="opt-sound">
+          <option value="on">ON</option>
+          <option value="off">OFF (ミュート)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>当たり判定コア常時表示</span>
+        <input type="checkbox" id="opt-hitbox" checked style="width:18px; height:18px;">
+      </div>
+
+      <!-- 開発者モード認証エリア -->
+      <div id="dev-lock-box" class="dev-section">
+        <h4>🔒 開発者モード認証</h4>
+        <p style="font-size:12px; color:#aab4cf; margin-bottom:8px;">パスワードを入力するとデバッグ機能・TAS・ステージ直行が解放されます。</p>
+        <div style="display:flex; gap:8px;">
+          <input type="password" id="dev-pass-input" placeholder="パスワード (6桁)" maxlength="10" style="flex:1;">
+          <button class="btn-sm primary" id="btn-dev-unlock">解除</button>
+        </div>
+        <p id="dev-pass-msg" style="font-size:12px; color:#ff6b6b; margin-top:6px;"></p>
+      </div>
+
+      <!-- 開発者モード解放後メニュー -->
+      <div id="dev-panel-box" class="dev-section hidden">
+        <h4>🛠 開発者モード (有効)</h4>
+        <div class="setting-row">
+          <span>無敵モード (デス無効)</span>
+          <input type="checkbox" id="dev-god" style="width:18px; height:18px;">
+        </div>
+        <div class="setting-row">
+          <span>TASモード (自動弾幕回避AI)</span>
+          <input type="checkbox" id="dev-tas" style="width:18px; height:18px;">
+        </div>
+        <div class="setting-row">
+          <span>全ワープの鎖を一時解除</span>
+          <input type="checkbox" id="dev-unlock-chains" style="width:18px; height:18px;">
+        </div>
+        <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="btn-sm" id="dev-warp-hub">ハブ画面へ</button>
+          <button class="btn-sm" id="dev-warp-s1">Stage 1へ直行</button>
+          <button class="btn-sm danger" id="dev-reset-save">セーブ削除</button>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; text-align:right;">
+        <button class="btn-sm" id="btn-to-title">タイトル画面へ戻る</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==========================================
+  // 1. セーブデータ & 設定管理
+  // ==========================================
+  const SAVE_KEY = 'iwbt_survivor_trial_save_v1';
+  const SETTINGS_KEY = 'iwbt_survivor_trial_settings_v1';
+
+  let saveData = null;
+  let settings = {
+    touchVisible: 'auto',
+    btnSide: 'standard', // standard: 左移動・右ジャンプ / swapped: 左ジャンプ・右移動
+    btnVpos: 'bottom',   // bottom / middle / top
+    sound: 'on',
+    showHitbox: true
+  };
+
+  let devState = {
+    unlocked: false,
+    godMode: false,
+    tasMode: false,
+    unlockChains: false
+  };
+
+  function loadStorage() {
+    try {
+      const rawSave = localStorage.getItem(SAVE_KEY);
+      if (rawSave) saveData = JSON.parse(rawSave);
+      const rawSet = localStorage.getItem(SETTINGS_KEY);
+      if (rawSet) settings = { ...settings, ...JSON.parse(rawSet) };
+    } catch (e) {}
+  }
+
+  function writeSave() {
+    if (!saveData) return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+    updateTitleButtons();
+  }
+
+  function writeSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch (e) {}
+    applyTouchLayout();
+  }
+
+  function createNewSave() {
+    saveData = {
+      cleared: [false, false, false, false, false], // 0~3: 下段4ステージ, 4: 最上段ラスボス
+      deaths: 0,
+      createdAt: Date.now()
+    };
+    writeSave();
+  }
+
+  // ==========================================
+  // 2. Web Audio API 音楽・効果音エンジン
+  // ==========================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.isPlayingBgm = false;
+      this.bgmTimer = null;
+      this.bpm = 150;
+      this.step = 0; // 16分音符カウント
+      this.bgmStartTime = 0;
+      this.onBeatCallback = null;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    playTone(freq, type, duration, vol = 0.15, slideTo = null) {
+      if (settings.sound !== 'on') return;
+      this.init();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      }
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    playJump(isDouble = false) {
+      if (isDouble) {
+        this.playTone(420, 'square', 0.11, 0.12, 760);
+      } else {
+        this.playTone(280, 'square', 0.10, 0.12, 540);
+      }
+    }
+
+    playDeath() {
+      if (settings.sound !== 'on') return;
+      this.init();
+      // ティウン風ノイズ＋下降音
+      const freqs = [520, 440, 360, 280, 180];
+      freqs.forEach((f, idx) => {
+        setTimeout(() => this.playTone(f, 'sawtooth', 0.12, 0.18, f * 0.6), idx * 45);
+      });
+    }
+
+    playWarp() {
+      this.playTone(330, 'triangle', 0.25, 0.18, 880);
+    }
+
+    playClear() {
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((n, i) => {
+        setTimeout(() => this.playTone(n, 'square', 0.22, 0.15), i * 110);
+      });
+    }
+
+    // 音ゲー同期用：ボスBGMシーケンサー (BPM 150 / 16分音符 = 0.1s)
+    startBossBGM(onStepCallback) {
+      this.stopBGM();
+      this.init();
+      this.isPlayingBgm = true;
+      this.step = 0;
+      this.onBeatCallback = onStepCallback;
+      const stepMs = (60 / this.bpm / 4) * 1000; // 100ms
+
+      // メロディ＆ベースパターン (Aマイナー疾走系チップチューン)
+      const bassLine = [
+        110, 110, 220, 110,  110, 110, 220, 110,
+        87.31, 87.31, 174.61, 87.31,  98.00, 98.00, 196.00, 98.00
+      ];
+      const leadA = [
+        440, 0, 523.25, 0,  659.25, 587.33, 523.25, 493.88,
+        440, 0, 392.00, 440,  523.25, 0, 493.88, 392.00
+      ];
+      const leadB = [
+        659.25, 659.25, 783.99, 659.25,  880, 783.99, 659.25, 587.33,
+        523.25, 587.33, 659.25, 783.99,  880, 0, 987.77, 1046.5
+      ];
+
+      const tick = () => {
+        if (!this.isPlayingBgm) return;
+        const s = this.step;
+        const bar = Math.floor(s / 16); // 1小節 = 1.6秒
+        const idx = s % 16;
+
+        if (settings.sound === 'on') {
+          // ベース (毎16分音符)
+          const bFreq = bassLine[idx];
+          if (bFreq > 0) this.playTone(bFreq, 'triangle', 0.09, 0.14);
+
+          // キック＆ハイハット風パーカッション
+          if (idx % 4 === 0) {
+            this.playTone(130, 'sine', 0.08, 0.24, 38);
+          } else if (idx % 2 === 0) {
+            this.playTone(1200, 'square', 0.02, 0.03);
+          }
+
+          // リードメロディ (4小節ごとに盛り上がり変化)
+          const melody = (bar % 8 >= 4) ? leadB : leadA;
+          const mFreq = melody[idx];
+          if (mFreq > 0) {
+            this.playTone(mFreq, 'square', 0.14, 0.09);
+          }
+        }
+
+        // 弾幕側に現在の拍・小節を通知
+        if (this.onBeatCallback) {
+          this.onBeatCallback(s, bar, idx);
+        }
+
+        this.step++;
+      };
+
+      tick();
+      this.bgmTimer = setInterval(tick, stepMs);
+    }
+
+    stopBGM() {
+      this.isPlayingBgm = false;
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+  }
+
+  const audio = new SoundEngine();
+
+  // ==========================================
+  // 3. 入力管理 (キーボード + タッチ)
+  // ==========================================
+  const input = {
+    left: false,
+    right: false,
+    jumpPressed: false,
+    jumpHeld: false,
+    retryPressed: false
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyZ' || e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (!input.jumpHeld) input.jumpPressed = true;
+      input.jumpHeld = true;
+    }
+    if (e.code === 'KeyR') input.retryPressed = true;
+    if (e.code === 'Escape' && gameState.scene !== 'TITLE') {
+      openSettingsModal();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyZ' || e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      input.jumpHeld = false;
+    }
+  });
+
+  function bindTouchBtn(el, onDown, onUp) {
+    const start = (e) => {
+      e.preventDefault();
+      el.classList.add('pressed');
+      onDown();
+    };
+    const end = (e) => {
+      e.preventDefault();
+      el.classList.remove('pressed');
+      if (onUp) onUp();
+    };
+    el.addEventListener('touchstart', start, { passive: false });
+    el.addEventListener('touchend', end, { passive: false });
+    el.addEventListener('touchcancel', end, { passive: false });
+    el.addEventListener('mousedown', start);
+    el.addEventListener('mouseup', end);
+    el.addEventListener('mouseleave', end);
+  }
+
+  bindTouchBtn(document.getElementById('t-left'), () => { input.left = true; }, () => { input.left = false; });
+  bindTouchBtn(document.getElementById('t-right'), () => { input.right = true; }, () => { input.right = false; });
+  bindTouchBtn(document.getElementById('t-jump'), () => {
+    if (!input.jumpHeld) input.jumpPressed = true;
+    input.jumpHeld = true;
+  }, () => {
+    input.jumpHeld = false;
+  });
+  bindTouchBtn(document.getElementById('btn-retry-touch'), () => { input.retryPressed = true; }, null);
+
+  function applyTouchLayout() {
+    const container = document.getElementById('touch-controls');
+    const moveCluster = document.getElementById('cluster-move');
+    const actionCluster = document.getElementById('cluster-action');
+
+    const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    const shouldShow = (gameState.scene !== 'TITLE') && (
+      settings.touchVisible === 'on' || (settings.touchVisible === 'auto' && isTouchDevice)
+    );
+
+    container.classList.toggle('hidden', !shouldShow);
+
+    // 左右入れ替え設定
+    if (settings.btnSide === 'standard') {
+      moveCluster.style.left = '24px';
+      moveCluster.style.right = 'auto';
+      actionCluster.style.right = '28px';
+      actionCluster.style.left = 'auto';
+    } else {
+      actionCluster.style.left = '28px';
+      actionCluster.style.right = 'auto';
+      moveCluster.style.right = '24px';
+      moveCluster.style.left = 'auto';
+    }
+
+    // 上下位置設定
+    let vCss = { top: 'auto', bottom: '24px' };
+    if (settings.btnVpos === 'middle') vCss = { top: '52%', bottom: 'auto' };
+    if (settings.btnVpos === 'top') vCss = { top: '76px', bottom: 'auto' };
+
+    Object.assign(moveCluster.style, vCss);
+    Object.assign(actionCluster.style, vCss);
+  }
+
+  // ==========================================
+  // 4. ゲーム状態・物理演算・エンティティ
+  // ==========================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = 1280;
+  const H = 720;
+
+  const gameState = {
+    scene: 'TITLE', // 'TITLE' | 'HUB' | 'STAGE_1'
+    paused: false,
+    shakeTimer: 0,
+    flashAlpha: 0
+  };
+
+  // キッド君（自機）オブジェクト
+  const player = {
+    x: 100,
+    y: 500,
+    vx: 0,
+    vy: 0,
+    facing: 1, // 1: 右, -1: 左
+    grounded: false,
+    jumpsLeft: 2,
+    alive: true,
+    animFrame: 0,
+    // アイワナ準拠の精密当たり判定（見た目より大幅に小さい中心コア）
+    hitRadius: 4.5,
+    visualW: 24,
+    visualH: 30
+  };
+
+  let particles = [];
+  let bullets = [];
+  let platforms = [];
+  let warps = [];
+
+  // Stage 1 耐久ボス状態
+  const stage1 = {
+    duration: 32.0, // 32秒（BPM150でちょうど20小節分）
+    timer: 32.0,
+    cleared: false,
+    bossX: W / 2,
+    bossY: 130,
+    bossPulse: 0,
+    beatFlash: 0,
+    currentBar: 0,
+    currentBeatText: 'READY...'
+  };
+
+  function spawnParticles(x, y, color, count = 24, speed = 7) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        life: 1.0,
+        decay: 0.018 + Math.random() * 0.025,
+        size: 3 + Math.random() * 4,
+        color
+      });
+    }
+  }
+
+  function killPlayer() {
+    if (!player.alive) return;
+    if (devState.godMode) return;
+    player.alive = false;
+    audio.playDeath();
+    gameState.shakeTimer = 18;
+    gameState.flashAlpha = 0.65;
+    spawnParticles(player.x, player.y, '#ff2a4b', 45, 10);
+    spawnParticles(player.x, player.y, '#ffffff', 20, 6);
+
+    if (saveData) {
+      saveData.deaths++;
+      writeSave();
+      updateHUD();
+    }
+  }
+
+  // ==========================================
+  // 5. ② ステージ選択画面（ハブマップ）構築
+  // ==========================================
+  function enterHub() {
+    audio.stopBGM();
+    gameState.scene = 'HUB';
+    bullets = [];
+    particles = [];
+
+    // 設計図②の足場レイアウト：下段メイン床 + 中段足場2つ + 最上段ラスボス足場
+    platforms = [
+      // 外周壁・床・天井（画面端から出ない）
+      { x: 0, y: 630, w: W, h: 90, type: 'ground' },
+      { x: 0, y: 0, w: W, h: 28, type: 'wall' },
+      { x: 0, y: 0, w: 28, h: H, type: 'wall' },
+      { x: W - 28, y: 0, w: 28, h: H, type: 'wall' },
+
+      // 下段の段差・小足場（左から右の4ワープへ移動しやすい配置）
+      { x: 250, y: 555, w: 170, h: 20, type: 'plat' },
+      { x: 555, y: 515, w: 170, h: 20, type: 'plat' },
+      { x: 860, y: 555, w: 170, h: 20, type: 'plat' },
+
+      // 中段の左右足場（最上段へ登るための足場）
+      { x: 340, y: 390, w: 210, h: 20, type: 'plat' },
+      { x: 730, y: 390, w: 210, h: 20, type: 'plat' },
+
+      // 最上段（ラスボス専用足場）
+      { x: 510, y: 255, w: 260, h: 22, type: 'boss_plat' }
+    ];
+
+    // 設計図の5つのワープ配置
+    // 下段4つ（左から 0, 1, 2, 3）＋ 最上段1つ（4）
+    const all4Cleared = saveData && saveData.cleared[0] && saveData.cleared[1] && saveData.cleared[2] && saveData.cleared[3];
+    warps = [
+      {
+        id: 0,
+        name: 'STAGE 1: BEAT SURVIVOR',
+        sub: '体験版 プレイ可能',
+        x: 185, y: 585, r: 26,
+        locked: false,
+        cleared: saveData ? saveData.cleared[0] : false
+      },
+      {
+        id: 1,
+        name: 'STAGE 2: (開発中)',
+        sub: 'COMING SOON',
+        x: 475, y: 585, r: 26,
+        locked: !devState.unlockChains,
+        cleared: saveData ? saveData.cleared[1] : false
+      },
+      {
+        id: 2,
+        name: 'STAGE 3: (開発中)',
+        sub: 'COMING SOON',
+        x: 805, y: 585, r: 26,
+        locked: !devState.unlockChains,
+        cleared: saveData ? saveData.cleared[2] : false
+      },
+      {
+        id: 3,
+        name: 'STAGE 4: (開発中)',
+        sub: 'COMING SOON',
+        x: 1095, y: 585, r: 26,
+        locked: !devState.unlockChains,
+        cleared: saveData ? saveData.cleared[3] : false
+      },
+      {
+        id: 4,
+        name: 'FINAL STAGE: (開発中)',
+        sub: '全4ステージ制覇で解放',
+        x: 640, y: 205, r: 30,
+        locked: !devState.unlockChains && !all4Cleared,
+        cleared: saveData ? saveData.cleared[4] : false
+      }
+    ];
+
+    // 設計図指定：キャラの最初の位置は左端
+    player.x = 76;
+    player.y = 630 - player.visualH / 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.alive = true;
+    player.jumpsLeft = 2;
+
+    updateHUD();
+    applyTouchLayout();
+  }
+
+  // ==========================================
+  // 6. ③ 仮ステージ1（音楽同期・耐久ボス）
+  // ==========================================
+  function enterStage1() {
+    gameState.scene = 'STAGE_1';
+    bullets = [];
+    particles = [];
+    stage1.timer = stage1.duration;
+    stage1.cleared = false;
+    stage1.bossPulse = 0;
+    stage1.beatFlash = 0;
+    stage1.currentBar = 0;
+    stage1.currentBeatText = '♪ SYNCING...';
+
+    // 設計図③：耐久用アリーナ（外周壁＋床＋中央浮遊足場）
+    platforms = [
+      { x: 0, y: 640, w: W, h: 80, type: 'ground' },
+      { x: 0, y: 0, w: W, h: 28, type: 'wall' },
+      { x: 0, y: 0, w: 28, h: H, type: 'wall' },
+      { x: W - 28, y: 0, w: 28, h: H, type: 'wall' },
+      // 避けやすさと戦略性を生む左右段差足場
+      { x: 260, y: 500, w: 180, h: 16, type: 'plat' },
+      { x: 840, y: 500, w: 180, h: 16, type: 'plat' },
+      { x: 550, y: 400, w: 180, h: 16, type: 'plat' }
+    ];
+
+    player.x = W / 2;
+    player.y = 640 - player.visualH / 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.alive = true;
+    player.jumpsLeft = 2;
+
+    updateHUD();
+    applyTouchLayout();
+
+    // 音楽スタート＆ビート同期弾幕発射コールバック
+    audio.startBossBGM((step, bar, idx) => {
+      if (gameState.scene !== 'STAGE_1' || !player.alive || stage1.cleared || gameState.paused) return;
+
+      stage1.currentBar = bar;
+
+      // 4分音符の拍（idx = 0, 4, 8, 12）でボスが鼓動＆弾幕発射
+      if (idx % 4 === 0) {
+        stage1.bossPulse = 1.0;
+        stage1.beatFlash = 0.25;
+        spawnMusicSyncedPattern(bar, idx / 4);
+      }
+
+      // サビ区間（4〜7小節、12〜15小節）は裏拍（idx % 4 === 2）でも追加弾幕
+      const isChorus = (bar % 8 >= 4);
+      if (isChorus && idx % 4 === 2) {
+        stage1.bossPulse = 0.65;
+        spawnOffbeatAccent(bar, idx);
+      }
+    });
+  }
+
+  // 音楽の拍に合わせて発射される弾幕パターン
+  function spawnMusicSyncedPattern(bar, beatInBar) {
+    const bx = stage1.bossX;
+    const by = stage1.bossY;
+    const phase = bar % 8;
+
+    if (phase < 2) {
+      // 【序盤 1-2小節】拍ごとの全方位リング弾（偶数拍と奇数拍で角度がズレる）
+      stage1.currentBeatText = 'PHASE 1: PULSE RING';
+      const count = 14;
+      const offset = (beatInBar % 2) * (Math.PI / count);
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 / count) * i + offset;
+        bullets.push({
+          x: bx, y: by,
+          vx: Math.cos(ang) * 4.4,
+          vy: Math.sin(ang) * 4.4,
+          r: 7,
+          color: '#ff4d6d',
+          glow: '#ff758f'
+        });
+      }
+    } else if (phase < 4) {
+      // 【展開 3-4小節】自機狙い5way弾 ＋ 上空からのビート雨弾
+      stage1.currentBeatText = 'PHASE 2: AIMED CHORD';
+      const baseAng = Math.atan2(player.y - by, player.x - bx);
+      for (let i = -2; i <= 2; i++) {
+        const ang = baseAng + i * 0.16;
+        bullets.push({
+          x: bx, y: by,
+          vx: Math.cos(ang) * 5.6,
+          vy: Math.sin(ang) * 5.6,
+          r: 7,
+          color: '#ffd166',
+          glow: '#ffe699'
+        });
+      }
+      // 天井からビートに合わせて垂直落下弾
+      const dropX = 120 + ((beatInBar * 290 + bar * 110) % (W - 240));
+      bullets.push({
+        x: dropX, y: 36,
+        vx: 0, vy: 4.8,
+        r: 8,
+        color: '#4cc9f0',
+        glow: '#90e0ef'
+      });
+    } else if (phase < 6) {
+      // 【サビ前半 5-6小節】交差スパイラル＋床スレスレのウェーブ弾
+      stage1.currentBeatText = 'CHORUS: CROSS SYMPHONY';
+      const count = 16;
+      const spin = bar * 0.35 + beatInBar * 0.22;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 / count) * i + spin;
+        bullets.push({
+          x: bx, y: by,
+          vx: Math.cos(ang) * 5.0,
+          vy: Math.sin(ang) * 5.0,
+          r: 6.5,
+          color: '#f72585',
+          glow: '#ff70a6'
+        });
+      }
+      // 左右端からジャンプで飛び越える低空リズム弾
+      const fromLeft = (beatInBar % 2 === 0);
+      bullets.push({
+        x: fromLeft ? 36 : W - 36,
+        y: 622,
+        vx: fromLeft ? 6.2 : -6.2,
+        vy: 0,
+        r: 8,
+        color: '#06d6a0',
+        glow: '#80ffdb'
+      });
+    } else {
+      // 【サビ後半 7-8小節】大密度リング＋自機狙い高速針弾
+      stage1.currentBeatText = 'CLIMAX: OVERDRIVE BEAT';
+      const count = 18;
+      const offset = beatInBar * 0.19;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 / count) * i + offset;
+        bullets.push({
+          x: bx, y: by,
+          vx: Math.cos(ang) * 4.7,
+          vy: Math.sin(ang) * 4.7,
+          r: 6.5,
+          color: '#b5179e',
+          glow: '#e0aaff'
+        });
+      }
+      const aim = Math.atan2(player.y - by, player.x - bx);
+      bullets.push({
+        x: bx, y: by,
+        vx: Math.cos(aim) * 6.8,
+        vy: Math.sin(aim) * 6.8,
+        r: 7.5,
+        color: '#ffffff',
+        glow: '#ffd166'
+      });
+    }
+  }
+
+  // サビ裏拍（8分音符裏）のアクセント弾
+  function spawnOffbeatAccent(bar, idx) {
+    const bx = stage1.bossX + Math.sin(bar + idx) * 140;
+    const by = stage1.bossY + 20;
+    const aim = Math.atan2(player.y - by, player.x - bx);
+    for (let s = -1; s <= 1; s += 2) {
+      const ang = aim + s * 0.28;
+      bullets.push({
+        x: bx, y: by,
+        vx: Math.cos(ang) * 4.5,
+        vy: Math.sin(ang) * 4.5,
+        r: 6,
+        color: '#4895ef',
+        glow: '#90e0ef'
+      });
+    }
+  }
+
+  // ==========================================
+  // 7. 開発者モード TAS（自動弾幕回避AI）
+  // ==========================================
+  function computeTasInput() {
+    let moveLeft = false;
+    let moveRight = false;
+    let wantJump = false;
+
+    if (gameState.scene === 'STAGE_1' && player.alive && !stage1.cleared) {
+      // 周囲の弾から反発ベクトルを計算して安全方向へ移動・ジャンプ
+      let repulseX = 0;
+      let repulseY = 0;
+      let dangerNear = false;
+
+      for (const b of bullets) {
+        // 0.35秒先の弾位置も予測
+        const fx = b.x + b.vx * 12;
+        const fy = b.y + b.vy * 12;
+        const dx = player.x - fx;
+        const dy = player.y - fy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 135 && dist > 0.1) {
+          const weight = Math.pow((135 - dist) / 135, 2);
+          repulseX += (dx / dist) * weight;
+          repulseY += (dy / dist) * weight;
+          if (dist < 75) dangerNear = true;
+        }
+      }
+
+      // 画面端に行き過ぎないよう中央へ緩やかに戻す力
+      repulseX += ((W / 2) - player.x) * 0.0018;
+
+      if (repulseX < -0.08) moveLeft = true;
+      if (repulseX > 0.08) moveRight = true;
+
+      // 下方向から迫る弾や低空弾があればジャンプで回避
+      if (dangerNear && repulseY < -0.25 && player.jumpsLeft > 0 && player.vy > -2) {
+        wantJump = true;
+      }
+    }
+    return { moveLeft, moveRight, wantJump };
+  }
+
+  // ==========================================
+  // 8. メイン物理更新ループ
+  // ==========================================
+  function updatePlayer() {
+    if (!player.alive) {
+      if (input.retryPressed) {
+        input.retryPressed = false;
+        if (gameState.scene === 'STAGE_1') enterStage1();
+        else if (gameState.scene === 'HUB') enterHub();
+      }
+      return;
+    }
+
+    if (input.retryPressed) {
+      input.retryPressed = false;
+      if (gameState.scene === 'STAGE_1') { enterStage1(); return; }
+      if (gameState.scene === 'HUB') { enterHub(); return; }
+    }
+
+    let moveL = input.left;
+    let moveR = input.right;
+    let jumpTrig = input.jumpPressed;
+    let jumpHold = input.jumpHeld;
+
+    if (devState.tasMode) {
+      const tas = computeTasInput();
+      moveL = tas.moveLeft;
+      moveR = tas.moveRight;
+      if (tas.wantJump) {
+        jumpTrig = true;
+        jumpHold = true;
+      }
+    }
+
+    // 横移動（アイワナ風のキビキビした加減速）
+    const moveSpeed = 4.6;
+    if (moveL && !moveR) {
+      player.vx = -moveSpeed;
+      player.facing = -1;
+      player.animFrame += 0.25;
+    } else if (moveR && !moveL) {
+      player.vx = moveSpeed;
+      player.facing = 1;
+      player.animFrame += 0.25;
+    } else {
+      player.vx = 0;
+      player.animFrame = 0;
+    }
+
+    // 2段ジャンプ処理
+    if (jumpTrig) {
+      if (player.grounded) {
+        player.vy = -10.2;
+        player.grounded = false;
+        player.jumpsLeft = 1;
+        audio.playJump(false);
+        spawnParticles(player.x, player.y + player.visualH / 2, '#ffffff', 6, 3);
+      } else if (player.jumpsLeft > 0) {
+        player.vy = -9.2;
+        player.jumpsLeft--;
+        audio.playJump(true);
+        spawnParticles(player.x, player.y + player.visualH / 2, '#70e0ff', 10, 4);
+      }
+    }
+    input.jumpPressed = false;
+
+    // 小ジャンプ制御（ボタンを早く離すと上昇が抑えられる）
+    if (!jumpHold && player.vy < -3.2) {
+      player.vy *= 0.62;
+    }
+
+    // 重力
+    const gravity = 0.46;
+    const maxFall = 11.5;
+    player.vy = Math.min(player.vy + gravity, maxFall);
+
+    // X軸移動＆壁衝突
+    player.x += player.vx;
+    const halfW = 10;
+    const halfH = player.visualH / 2;
+
+    for (const p of platforms) {
+      if (p.type === 'plat') continue; // 片方向足場は横からすり抜け可能
+      if (player.x + halfW > p.x && player.x - halfW < p.x + p.w &&
+          player.y + halfH > p.y && player.y - halfH < p.y + p.h) {
+        if (player.vx > 0) player.x = p.x - halfW;
+        if (player.vx < 0) player.x = p.x + p.w + halfW;
+      }
+    }
+
+    // Y軸移動＆床・天井衝突
+    const prevY = player.y;
+    player.y += player.vy;
+    player.grounded = false;
+
+    for (const p of platforms) {
+      const overlapX = (player.x + halfW > p.x) && (player.x - halfW < p.x + p.w);
+      if (!overlapX) continue;
+
+      if (p.type === 'plat') {
+        // 片方向足場（上から着地した時のみ乗れる）
+        if (player.vy >= 0 && (prevY + halfH) <= p.y + 4 && (player.y + halfH) >= p.y) {
+          player.y = p.y - halfH;
+          player.vy = 0;
+          player.grounded = true;
+          player.jumpsLeft = 2;
+        }
+      } else {
+        // 通常ブロック（床・壁・天井）
+        if (player.vy >= 0 && (prevY + halfH) <= p.y + 8 && (player.y + halfH) >= p.y) {
+          player.y = p.y - halfH;
+          player.vy = 0;
+          player.grounded = true;
+          player.jumpsLeft = 2;
+        } else if (player.vy < 0 && (prevY - halfH) >= (p.y + p.h - 8) && (player.y - halfH) <= (p.y + p.h)) {
+          player.y = p.y + p.h + halfH;
+          player.vy = 0;
+        }
+      }
+    }
+  }
+
+  function updateHub() {
+    updatePlayer();
+    if (!player.alive) return;
+
+    // ワープ接触判定
+    for (const w of warps) {
+      const dist = Math.hypot(player.x - w.x, player.y - w.y);
+      if (dist < w.r + 12) {
+        if (w.locked) {
+          // 鎖で封印されている場合は入れない
+          continue;
+        }
+        if (w.cleared) {
+          // 設計図仕様：クリア済みワープは半透明になり、触れてもワープしない
+          continue;
+        }
+        // ステージへワープ！
+        audio.playWarp();
+        spawnParticles(w.x, w.y, '#06d6a0', 30, 8);
+        if (w.id === 0) {
+          enterStage1();
+          return;
+        } else {
+          // 開発者モードで鎖を解除して他ワープに入った場合の仮メッセージ
+          alert(`${w.name} は現在制作中です！\n（体験版では一番左のStage 1がプレイ可能です）`);
+          player.x = 76;
+          player.y = 630 - player.visualH / 2;
+        }
+      }
+    }
+  }
+
+  function updateStage1() {
+    updatePlayer();
+
+    if (stage1.bossPulse > 0) stage1.bossPulse = Math.max(0, stage1.bossPulse - 0.05);
+    if (stage1.beatFlash > 0) stage1.beatFlash = Math.max(0, stage1.beatFlash - 0.02);
+
+    // 弾の移動と当たり判定
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.x += b.vx;
+      b.y += b.vy;
+
+      // 画面外削除
+      if (b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) {
+        bullets.splice(i, 1);
+        continue;
+      }
+
+      // 精密当たり判定（円と円の距離判定）
+      if (player.alive && !stage1.cleared) {
+        const d = Math.hypot(player.x - b.x, player.y - b.y);
+        if (d < player.hitRadius + b.r * 0.78) {
+          killPlayer();
+        }
+      }
+    }
+
+    // 耐久タイマー進行
+    if (player.alive && !stage1.cleared) {
+      stage1.timer -= 1 / 60;
+      if (stage1.timer <= 0) {
+        stage1.timer = 0;
+        stage1.cleared = true;
+        bullets = [];
+        audio.stopBGM();
+        audio.playClear();
+        spawnParticles(stage1.bossX, stage1.bossY, '#ffd166', 60, 12);
+
+        // クリア状況を保存
+        if (saveData) {
+          saveData.cleared[0] = true;
+          writeSave();
+        }
+
+        // 2.6秒後にハブ画面へ自動帰還
+        setTimeout(() => {
+          if (gameState.scene === 'STAGE_1' && stage1.cleared) {
+            enterHub();
+          }
+        }, 2600);
+      }
+    }
+  }
+
+  function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.vy += 0.15;
+      pt.life -= pt.decay;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    if (gameState.shakeTimer > 0) gameState.shakeTimer--;
+    if (gameState.flashAlpha > 0) gameState.flashAlpha = Math.max(0, gameState.flashAlpha - 0.04);
+  }
+
+  // ==========================================
+  // 9. 描画関数群
+  // ==========================================
+  function drawKid(x, y, facing, animFrame) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+
+    const walkBob = Math.sin(animFrame) * 1.5;
+
+    // マント（赤いスカーフ風）
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath();
+    ctx.moveTo(-4, -2);
+    ctx.lineTo(-14 - Math.abs(walkBob), 4);
+    ctx.lineTo(-11, 10);
+    ctx.lineTo(-2, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // 胴体（青い服）
+    ctx.fillStyle = '#3a86ff';
+    ctx.fillRect(-7, -2 + walkBob * 0.4, 14, 12);
+
+    // 足（茶色の靴）
+    ctx.fillStyle = '#8d5524';
+    const stride = Math.sin(animFrame) * 4;
+    ctx.fillRect(-6 + stride, 10, 5, 5);
+    ctx.fillRect(1 - stride, 10, 5, 5);
+
+    // 頭部（肌色）
+    ctx.fillStyle = '#ffcdb2';
+    ctx.fillRect(-8, -14 + walkBob * 0.4, 16, 13);
+
+    // 髪型（茶髪）
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(-9, -16 + walkBob * 0.4, 18, 5);
+    ctx.fillRect(-9, -12 + walkBob * 0.4, 4, 7);
+
+    // 目
+    ctx.fillStyle = '#111';
+    ctx.fillRect(3, -10 + walkBob * 0.4, 2.5, 4);
+
+    ctx.restore();
+
+    // 当たり判定コア可視化（設計図左上：胴体中心の精密判定）
+    if (settings.showHitbox) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, player.hitRadius, 0, Math.PI * 2);
+      ctx.fillStyle = devState.godMode ? '#06d6a0' : '#ff1e42';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPlatforms() {
+    for (const p of platforms) {
+      if (p.type === 'ground') {
+        ctx.fillStyle = '#1e2438';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#3d5a80';
+        ctx.fillRect(p.x, p.y, p.w, 6);
+      } else if (p.type === 'wall') {
+        ctx.fillStyle = '#161a29';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = '#2b3452';
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+      } else if (p.type === 'boss_plat') {
+        ctx.fillStyle = '#3b1d36';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = '#ff4d6d';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+      } else {
+        // 片方向足場
+        ctx.fillStyle = '#2b3554';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#64dfdf';
+        ctx.fillRect(p.x, p.y, p.w, 4);
+      }
+    }
+  }
+
+  function drawWarp(w, time) {
+    ctx.save();
+    ctx.translate(w.x, w.y);
+
+    // 設計図仕様：クリア済みは透明度が高くなり（半透明）、分かりやすく見える
+    if (w.cleared) {
+      ctx.globalAlpha = 0.32;
+    }
+
+    // ワープ渦巻きリング
+    const rot = time * (w.locked ? 0.3 : 2.2);
+    ctx.rotate(rot);
+
+    const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, w.r);
+    if (w.locked) {
+      grad.addColorStop(0, '#4a4e69');
+      grad.addColorStop(1, '#22223b');
+    } else if (w.id === 4) {
+      grad.addColorStop(0, '#ffccd5');
+      grad.addColorStop(0.5, '#e63946');
+      grad.addColorStop(1, '#590d22');
+    } else {
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.45, '#06d6a0');
+      grad.addColorStop(1, '#118ab2');
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, w.r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = w.locked ? '#6c757d' : '#ffffff';
+    ctx.setLineDash([8, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.rotate(-rot);
+
+    // 鎖（チェーン）＆南京錠の描画（体験版では一番左以外すべてロック）
+    if (w.locked) {
+      ctx.strokeStyle = '#adb5bd';
+      ctx.lineWidth = 4;
+      // X字の鎖
+      ctx.beginPath();
+      ctx.moveTo(-w.r - 4, -w.r - 4);
+      ctx.lineTo(w.r + 4, w.r + 4);
+      ctx.moveTo(w.r + 4, -w.r - 4);
+      ctx.lineTo(-w.r - 4, w.r + 4);
+      ctx.stroke();
+
+      // 鎖の環っか表現
+      ctx.fillStyle = '#6c757d';
+      for (let t = -1; t <= 1; t += 0.5) {
+        ctx.beginPath();
+        ctx.arc(t * 20, t * 20, 4, 0, Math.PI * 2);
+        ctx.arc(t * 20, -t * 20, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 中央の南京錠アイコン
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(-10, -4, 20, 16);
+      ctx.strokeStyle = '#e9ecef';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -5, 7, Math.PI, 0);
+      ctx.stroke();
+    }
+
+    // ラベル表示
+    ctx.globalAlpha = w.cleared ? 0.65 : 1.0;
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = w.cleared ? '#8ecae6' : (w.locked ? '#9aa5b8' : '#ffd166');
+    ctx.fillText(w.cleared ? 'CLEARED!' : w.name, 0, -w.r - 18);
+
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(w.cleared ? '(封印済み)' : w.sub, 0, -w.r - 5);
+
+    ctx.restore();
+  }
+
+  function drawHub(time) {
+    // 背景グリッド
+    ctx.fillStyle = '#0e121d';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < W; gx += 40) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    }
+    for (let gy = 0; gy < H; gy += 40) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+
+    // ガイドテキスト
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('STAGE SELECT — 一番左の解放済みワープに触れて挑戦しよう', W / 2, 72);
+
+    drawPlatforms();
+
+    for (const w of warps) {
+      drawWarp(w, time);
+    }
+
+    if (player.alive) {
+      drawKid(player.x, player.y, player.facing, player.animFrame);
+    }
+  }
+
+  function drawStage1(time) {
+    // 背景（ビートに合わせてわずかに明滅）
+    ctx.fillStyle = '#0c0d16';
+    ctx.fillRect(0, 0, W, H);
+
+    if (stage1.beatFlash > 0) {
+      ctx.fillStyle = `rgba(230, 57, 70, ${stage1.beatFlash * 0.25})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 音楽イコライザー風の背景装飾バー
+    const bars = 24;
+    const barW = (W - 80) / bars;
+    for (let i = 0; i < bars; i++) {
+      const h = (Math.sin(time * 8 + i * 0.7) * 0.5 + 0.5) * (40 + stage1.bossPulse * 90);
+      ctx.fillStyle = 'rgba(76, 201, 240, 0.08)';
+      ctx.fillRect(40 + i * barW, 640 - h, barW - 6, h);
+    }
+
+    drawPlatforms();
+
+    // 耐久ボス本体（サウンドコア・メトロノーム）
+    if (!stage1.cleared) {
+      ctx.save();
+      ctx.translate(stage1.bossX, stage1.bossY);
+      const scale = 1 + stage1.bossPulse * 0.24;
+      ctx.scale(scale, scale);
+
+      // 外周オーラ
+      const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 75);
+      aura.addColorStop(0, 'rgba(255, 77, 109, 0.85)');
+      aura.addColorStop(1, 'rgba(255, 77, 109, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 75, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 回転幾何学フレーム
+      ctx.rotate(time * 1.5);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-28, -28, 56, 56);
+      ctx.rotate(-time * 3.0);
+      ctx.strokeStyle = '#4cc9f0';
+      ctx.strokeRect(-22, -22, 44, 44);
+
+      // コア
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 現在の音楽フェーズ表示
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#4cc9f0';
+      ctx.fillText(stage1.currentBeatText, stage1.bossX, stage1.bossY + 62);
+    }
+
+    // 残り耐久タイマー表示（大きく視認性高く）
+    ctx.textAlign = 'center';
+    if (stage1.cleared) {
+      ctx.font = '900 54px sans-serif';
+      ctx.fillStyle = '#06d6a0';
+      ctx.fillText('STAGE 1 CLEAR!!', W / 2, H / 2 - 20);
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('ステージ選択画面へ戻ります...', W / 2, H / 2 + 24);
+    } else {
+      ctx.font = '900 42px monospace';
+      ctx.fillStyle = stage1.timer <= 5.0 ? '#ff4d6d' : '#ffffff';
+      ctx.fillText(stage1.timer.toFixed(2), W / 2, 68);
+
+      // 進行バー
+      const ratio = Math.max(0, stage1.timer / stage1.duration);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(W / 2 - 180, 78, 360, 6);
+      ctx.fillStyle = '#06d6a0';
+      ctx.fillRect(W / 2 - 180, 78, 360 * ratio, 6);
+    }
+
+    // 弾幕描画
+    for (const b of bullets) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
+      ctx.fillStyle = b.glow;
+      ctx.globalAlpha = 0.35;
+      ctx.fill();
+
+      ctx.globalAlpha = 1.0;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = b.color;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 自機描画
+    if (player.alive) {
+      drawKid(player.x, player.y, player.facing, player.animFrame);
+    } else {
+      // GAME OVER バナー
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+      ctx.fillRect(0, H / 2 - 65, W, 130);
+      ctx.font = '900 56px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e63946';
+      ctx.fillText('GAME OVER', W / 2, H / 2 + 8);
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText('Press [R] or Tap RETRY to Restart', W / 2, H / 2 + 44);
+      ctx.restore();
+    }
+  }
+
+  function render(nowMs) {
+    const time = nowMs / 1000;
+
+    if (!gameState.paused) {
+      if (gameState.scene === 'HUB') updateHub();
+      else if (gameState.scene === 'STAGE_1') updateStage1();
+      updateParticles();
+    }
+
+    ctx.save();
+    if (gameState.shakeTimer > 0) {
+      const sx = (Math.random() - 0.5) * 14;
+      const sy = (Math.random() - 0.5) * 14;
+      ctx.translate(sx, sy);
+    }
+
+    if (gameState.scene === 'HUB') {
+      drawHub(time);
+    } else if (gameState.scene === 'STAGE_1') {
+      drawStage1(time);
+    } else {
+      ctx.fillStyle = '#0b0d14';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // パーティクル描画
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1.0;
+
+    // 被弾フラッシュ
+    if (gameState.flashAlpha > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${gameState.flashAlpha})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+    requestAnimationFrame(render);
+  }
+
+  // ==========================================
+  // 10. UI・ボタンイベント制御
+  // ==========================================
+  function updateTitleButtons() {
+    const btnCont = document.getElementById('btn-continue');
+    btnCont.disabled = !saveData;
+  }
+
+  function updateHUD() {
+    const hud = document.getElementById('hud-bar');
+    if (gameState.scene === 'TITLE') {
+      hud.classList.add('hidden');
+      return;
+    }
+    hud.classList.remove('hidden');
+    document.getElementById('hud-stage').textContent =
+      gameState.scene === 'HUB' ? 'STAGE: SELECT HUB' : 'STAGE 1: BEAT SURVIVOR';
+    document.getElementById('hud-deaths').textContent =
+      `DEATHS: ${saveData ? saveData.deaths : 0}`;
+    document.getElementById('hud-dev-badge').classList.toggle('hidden', !devState.unlocked);
+  }
+
+  function showTitleScreen() {
+    audio.stopBGM();
+    gameState.scene = 'TITLE';
+    gameState.paused = false;
+    document.getElementById('title-screen').classList.remove('hidden');
+    document.getElementById('title-screen').classList.add('active');
+    updateTitleButtons();
+    updateHUD();
+    applyTouchLayout();
+  }
+
+  function hideTitleScreen() {
+    document.getElementById('title-screen').classList.add('hidden');
+    document.getElementById('title-screen').classList.remove('active');
+  }
+
+  // STARTボタン（セーブがあれば上書き確認モーダルを出す）
+  document.getElementById('btn-start').addEventListener('click', () => {
+    audio.init();
+    if (saveData) {
+      document.getElementById('overwrite-modal').classList.remove('hidden');
+    } else {
+      createNewSave();
+      hideTitleScreen();
+      enterHub();
+    }
+  });
+
+  document.getElementById('btn-overwrite-cancel').addEventListener('click', () => {
+    document.getElementById('overwrite-modal').classList.add('hidden');
+  });
+
+  document.getElementById('btn-overwrite-confirm').addEventListener('click', () => {
+    document.getElementById('overwrite-modal').classList.add('hidden');
+    createNewSave();
+    hideTitleScreen();
+    enterHub();
+  });
+
+  // CONTINUEボタン
+  document.getElementById('btn-continue').addEventListener('click', () => {
+    audio.init();
+    if (!saveData) return;
+    hideTitleScreen();
+    enterHub();
+  });
+
+  // 歯車ボタン（設定＆開発者モード）
+  function openSettingsModal() {
+    gameState.paused = true;
+    document.getElementById('opt-touch-visible').value = settings.touchVisible;
+    document.getElementById('opt-btn-side').value = settings.btnSide;
+    document.getElementById('opt-btn-vpos').value = settings.btnVpos;
+    document.getElementById('opt-sound').value = settings.sound;
+    document.getElementById('opt-hitbox').checked = settings.showHitbox;
+
+    document.getElementById('dev-god').checked = devState.godMode;
+    document.getElementById('dev-tas').checked = devState.tasMode;
+    document.getElementById('dev-unlock-chains').checked = devState.unlockChains;
+
+    document.getElementById('settings-modal').classList.remove('hidden');
+  }
+
+  document.getElementById('gear-btn').addEventListener('click', openSettingsModal);
+
+  document.getElementById('btn-close-settings').addEventListener('click', () => {
+    document.getElementById('settings-modal').classList.add('hidden');
+    gameState.paused = false;
+  });
+
+  document.getElementById('opt-touch-visible').addEventListener('change', (e) => {
+    settings.touchVisible = e.target.value; writeSettings();
+  });
+  document.getElementById('opt-btn-side').addEventListener('change', (e) => {
+    settings.btnSide = e.target.value; writeSettings();
+  });
+  document.getElementById('opt-btn-vpos').addEventListener('change', (e) => {
+    settings.btnVpos = e.target.value; writeSettings();
+  });
+  document.getElementById('opt-sound').addEventListener('change', (e) => {
+    settings.sound = e.target.value;
+    if (settings.sound === 'off') audio.stopBGM();
+    writeSettings();
+  });
+  document.getElementById('opt-hitbox').addEventListener('change', (e) => {
+    settings.showHitbox = e.target.checked; writeSettings();
+  });
+
+  // 開発者モード解除 (パスワード: 060412)
+  document.getElementById('btn-dev-unlock').addEventListener('click', () => {
+    const val = document.getElementById('dev-pass-input').value.trim();
+    const msg = document.getElementById('dev-pass-msg');
+    if (val === '060412') {
+      devState.unlocked = true;
+      document.getElementById('dev-lock-box').classList.add('hidden');
+      document.getElementById('dev-panel-box').classList.remove('hidden');
+      document.getElementById('gear-btn').classList.add('dev-active');
+      updateHUD();
+    } else {
+      msg.textContent = 'パスワードが違います。';
+    }
+  });
+
+  document.getElementById('dev-god').addEventListener('change', (e) => {
+    devState.godMode = e.target.checked;
+  });
+  document.getElementById('dev-tas').addEventListener('change', (e) => {
+    devState.tasMode = e.target.checked;
+  });
+  document.getElementById('dev-unlock-chains').addEventListener('change', (e) => {
+    devState.unlockChains = e.target.checked;
+    if (gameState.scene === 'HUB') enterHub();
+  });
+
+  document.getElementById('dev-warp-hub').addEventListener('click', () => {
+    if (!saveData) createNewSave();
+    hideTitleScreen();
+    document.getElementById('settings-modal').classList.add('hidden');
+    gameState.paused = false;
+    enterHub();
+  });
+
+  document.getElementById('dev-warp-s1').addEventListener('click', () => {
+    if (!saveData) createNewSave();
+    hideTitleScreen();
+    document.getElementById('settings-modal').classList.add('hidden');
+    gameState.paused = false;
+    enterStage1();
+  });
+
+  document.getElementById('dev-reset-save').addEventListener('click', () => {
+    localStorage.removeItem(SAVE_KEY);
+    saveData = null;
+    updateTitleButtons();
+    alert('セーブデータを削除しました。');
+  });
+
+  document.getElementById('btn-to-title').addEventListener('click', () => {
+    document.getElementById('settings-modal').classList.add('hidden');
+    showTitleScreen();
+  });
+
+  // 初期化起動
+  loadStorage();
+  updateTitleButtons();
+  applyTouchLayout();
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
