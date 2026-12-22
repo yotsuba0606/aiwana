@@ -47,7 +47,6 @@
   .dev-section h4 { color: #06d6a0; font-size: 14px; margin-bottom: 8px; }
   input[type="password"], select { background: #0d101a; border: 1px solid #5c6b9c; color: #fff; padding: 6px 10px; border-radius: 5px; font-size: 13px; }
 
-  /* タッチ操作UI（体験版の左右スライド追従パッド構造＋超半透明で視認性確保） */
   #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
   #move-pad {
     position: absolute; pointer-events: auto; display: flex; gap: 14px;
@@ -92,9 +91,8 @@
     <div class="hud-pill hidden" id="hud-tas-badge" style="color:#ffd166; border-color:#ffd166;">TAS AI</div>
   </div>
 
-  <!-- ① タイトル画面（体験版フォーム維持＋スタート/コンテニュー下にキャラ選択） -->
   <div id="title-screen" class="overlay active">
-    <div class="title-badge">PRODUCT EDITION / 5 STAGES + SECRET EXTRA</div>
+    <div class="title-badge">PRODUCT EDITION / 5 STAGES</div>
     <h1 class="game-title">I Wanna Be The Survivor</h1>
     <div class="game-subtitle">Endurance Boss Rush</div>
     <div class="menu-buttons">
@@ -115,7 +113,6 @@
     </p>
   </div>
 
-  <!-- タッチ操作コントローラー -->
   <div id="touch-controls" class="hidden">
     <button class="touch-btn" id="btn-retry-touch">↻ RETRY</button>
     <div id="move-pad">
@@ -127,7 +124,6 @@
     </div>
   </div>
 
-  <!-- セーブデータ上書き確認モーダル -->
   <div id="overwrite-modal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-title">⚠ セーブデータの確認</div>
@@ -139,7 +135,6 @@
     </div>
   </div>
 
-  <!-- 設定 ＆ 開発者モード モーダル -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-title">
@@ -210,7 +205,7 @@
           <input type="checkbox" id="dev-tas" style="width:20px; height:20px;">
         </div>
         <div class="setting-row">
-          <span>全ワープ＆EXTRA解放</span>
+          <span>全ワープ＆右ルート解放</span>
           <input type="checkbox" id="dev-unlock-chains" style="width:20px; height:20px;">
         </div>
         <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
@@ -232,7 +227,7 @@
 (() => {
   'use strict';
 
-  const SAVE_KEY = 'iwbt_survivor_prod_save_v1';
+  const SAVE_KEY = 'iwbt_survivor_prod_save_v2';
   const SETTINGS_KEY = 'iwbt_survivor_prod_settings_v1';
   const DEV_PASS = '060612';
   const W = 1280, H = 720;
@@ -243,12 +238,11 @@
     { id: 'wolf', name: 'WOLF', desc: '横移動速め・ジャンプ微低（全ギミック突破可能）', speed: 5.25, jump1: 9.65, jump2: 8.75 }
   ];
 
-  // 手書き設計図準拠の耐久時間（通常 / EX）＆ボス位置
   const STAGE_SPECS = [
     { id: 0, name: 'STAGE 1 : MEADOW', theme: 'meadow', durN: 40,  durE: 45,  bpmN: 132, bpmE: 158, boss: [640, 130] },
-    { id: 1, name: 'STAGE 2 : SNOW',   theme: 'snow',   durN: 55,  durE: 65,  bpmN: 138, bpmE: 166, boss: [1130, 565] },
-    { id: 2, name: 'STAGE 3 : WATER',  theme: 'water',  durN: 70,  durE: 85,  bpmN: 128, bpmE: 156, boss: [1120, 230] },
-    { id: 3, name: 'STAGE 4 : RETRO',  theme: 'retro',  durN: 80,  durE: 100, bpmN: 146, bpmE: 176, boss: [1130, 510] },
+    { id: 1, name: 'STAGE 2 : SNOW',   theme: 'snow',   durN: 55,  durE: 65,  bpmN: 138, bpmE: 166, boss: [1135, 575] },
+    { id: 2, name: 'STAGE 3 : WATER',  theme: 'water',  durN: 70,  durE: 85,  bpmN: 128, bpmE: 156, boss: [1125, 220] },
+    { id: 3, name: 'STAGE 4 : RETRO',  theme: 'retro',  durN: 80,  durE: 100, bpmN: 146, bpmE: 176, boss: [1135, 535] },
     { id: 4, name: 'STAGE 5 : PIANO',  theme: 'piano',  durN: 100, durE: 120, bpmN: 166, bpmE: 198, boss: [1130, 560] }
   ];
 
@@ -256,6 +250,14 @@
   let settings = { touchVisible: 'auto', btnSide: 'standard', btnVpos: 'bottom', sound: 'on', showHitbox: true, charIdx: 0 };
   let devState = { unlocked: false, godMode: false, tasMode: false, unlockChains: false };
   let isExtraMode = false;
+
+  // ハブでの右ルート解放演出状態
+  const hubAnim = {
+    active: false,
+    timer: 0,          // 0 -> 180 (約3秒)
+    bridgeProgress: 0, // 0 -> 1 (右側に道が伸びる)
+    gateOpen: 0        // 0 -> 1 (右壁が開く)
+  };
 
   function loadStorage() {
     try {
@@ -274,7 +276,13 @@
     applyTouchLayout();
   }
   function createNewSave() {
-    saveData = { cleared: [false, false, false, false, false], clearedEx: [false, false, false, false, false], extraUnlocked: false, deaths: 0 };
+    saveData = {
+      cleared: [false, false, false, false, false],
+      clearedEx: [false, false, false, false, false],
+      extraUnlocked: false,
+      extraIntroShown: false,
+      deaths: 0
+    };
     writeSave();
   }
 
@@ -288,9 +296,6 @@
     document.getElementById('hud-char').textContent = `CHAR: ${spec.name}`;
   }
 
-  // ==========================================
-  // ワープ用4枚ドット絵アニメーション
-  // ==========================================
   const WARP_PATTERNS = [
     ['....WWWWW.......','...WGGGGGGW.....','..WGLLLLLLGW....','..WGLLLLLLGW.W..','.WGLLDDDDLLGW.W.','.WGLLDDDDLLGW..W','.WGLDDDDDDLGW..W','.WGLDDDDDDLGW.W.','.WGLDDDDDDLGWW..','.WGLLDDDDLLGW...','..WGLLLLLLGW....','.WWGGGGGGGGWW...','WGGGGGGGGGGGGW..','WGGGGGGGGGGWW...','.WWWWWWWWWW.....','................'],
     ['....WWWWWW......','...WGGGGGGGW....','..WGLLLLLLLGW...','..WGLLLDDLLGW...','.WGLLDDDDDLLGW..','.WGLDDDDDDDLGW..','.WGLDDDDDDDLGW..','.WGLDDDDDDDLGW..','.WGLLDDDDDLLGW..','..WGLLLDDLLGW...','..WGLLLLLLLGW...','.WWGGGGGGGGGW...','.WGGGGGGGGGGW...','..WWWWWWWWWW....','................','................'],
@@ -311,13 +316,8 @@
     retHub: makeSprites({ W: '#d8f3dc', L: '#74c69d', G: '#2d6a4f', D: '#081c15' })
   };
 
-  // ==========================================
-  // Web Audio 音楽エンジン（通常＆EX強化アレンジ・終盤盛り上がり）
-  // ==========================================
   class SoundEngine {
-    constructor() {
-      this.ctx = null; this.timer = null; this.goTimers = []; this.step = 0;
-    }
+    constructor() { this.ctx = null; this.timer = null; this.goTimers = []; this.step = 0; }
     init() {
       if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -337,6 +337,11 @@
     playJump(dbl) { this.tone(dbl ? 420 : 280, 'square', 0.1, 0.1, dbl ? 760 : 540); }
     playWarp() { this.tone(330, 'triangle', 0.25, 0.15, 880); }
     playClear() { [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => this.tone(n, 'square', 0.22, 0.13), i * 110)); }
+    playGateOpen() {
+      this.tone(140, 'sawtooth', 0.45, 0.16, 52);
+      setTimeout(() => this.tone(587.33, 'triangle', 0.25, 0.14, 880), 320);
+      setTimeout(() => this.tone(880, 'square', 0.35, 0.12), 520);
+    }
     playDeath() { [520, 440, 360, 280, 180].forEach((f, i) => setTimeout(() => this.tone(f, 'sawtooth', 0.11, 0.15, f * 0.6), i * 42)); }
     playGameOverBGM() {
       this.stopAll();
@@ -349,7 +354,6 @@
       this.goTimers.forEach(id => clearTimeout(id));
       this.goTimers = [];
     }
-
     startHubBGM(extra) {
       this.stopAll(); this.init(); this.step = 0;
       const bpm = extra ? 148 : 118;
@@ -367,7 +371,6 @@
       tick();
       this.timer = setInterval(tick, stepMs);
     }
-
     startStageBGM(stageIdx, extra, onBeat) {
       this.stopAll(); this.init(); this.step = 0;
       const spec = STAGE_SPECS[stageIdx];
@@ -401,9 +404,6 @@
   }
   const audio = new SoundEngine();
 
-  // ==========================================
-  // 入力管理（左右スライド追従タッチパッド対応）
-  // ==========================================
   const input = { left: false, right: false, jumpPressed: false, jumpHeld: false, retryPressed: false };
   const touchFlags = { left: false, right: false };
 
@@ -477,9 +477,6 @@
     Object.assign(movePad.style, vCss); Object.assign(actionCluster.style, vCss);
   }
 
-  // ==========================================
-  // ゲーム状態・地形・弾幕
-  // ==========================================
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
   const gameState = { scene: 'TITLE', paused: false, shakeTimer: 0, flashAlpha: 0 };
@@ -516,15 +513,7 @@
     if (saveData) { saveData.deaths++; writeSave(); updateHUD(); }
   }
 
-  // ==========================================
-  // ハブ画面（通常：山 / EXTRA：赤みのある裏世界）
-  // ==========================================
-  function enterHub() {
-    gameState.scene = 'HUB';
-    bullets = []; lasers = []; guides = []; particles = [];
-    player.swimMode = false;
-    audio.startHubBGM(isExtraMode);
-
+  function buildHubWarpsAndPlatforms(exUnlocked) {
     platforms = [
       { x: 0, y: 630, w: W, h: 90, type: 'mtn_ground', state: 'solid' },
       { x: 0, y: 0, w: W, h: 26, type: 'mtn_wall', state: 'solid' },
@@ -536,28 +525,60 @@
     ];
 
     const all4 = saveData && saveData.cleared.slice(0, 4).every(Boolean);
-    const exUnlocked = devState.unlockChains || (saveData && saveData.extraUnlocked);
     const list = isExtraMode ? (saveData ? saveData.clearedEx : [0,0,0,0,0]) : (saveData ? saveData.cleared : [0,0,0,0,0]);
 
     warps = [
       { id: 0, x: 185, y: 582, r: 34, locked: false, cleared: !!list[0], kind: isExtraMode ? 'extra' : 'active' },
-      { id: 1, x: 475, y: 582, r: 34, locked: !devState.unlockChains && !isExtraMode, cleared: !!list[1], kind: isExtraMode ? 'extra' : 'locked' },
-      { id: 2, x: 805, y: 582, r: 34, locked: !devState.unlockChains && !isExtraMode, cleared: !!list[2], kind: isExtraMode ? 'extra' : 'locked' },
-      { id: 3, x: 1095, y: 582, r: 34, locked: !devState.unlockChains && !isExtraMode, cleared: !!list[3], kind: isExtraMode ? 'extra' : 'locked' },
+      { id: 1, x: 475, y: 582, r: 34, locked: false, cleared: !!list[1], kind: isExtraMode ? 'extra' : 'active' },
+      { id: 2, x: 805, y: 582, r: 34, locked: false, cleared: !!list[2], kind: isExtraMode ? 'extra' : 'active' },
+      { id: 3, x: 1095, y: 582, r: 34, locked: false, cleared: !!list[3], kind: isExtraMode ? 'extra' : 'active' },
       { id: 4, x: 640, y: 292, r: 38, locked: !devState.unlockChains && !isExtraMode && !all4, cleared: !!list[4], kind: 'final' }
     ];
-    if (exUnlocked) {
-      warps.push({ id: 99, isSwitch: true, x: 1215, y: 580, r: 30, locked: false, cleared: false, kind: isExtraMode ? 'retHub' : 'extra' });
+
+    if (exUnlocked && (hubAnim.bridgeProgress >= 0.85 || !hubAnim.active)) {
+      warps.push({
+        id: 99,
+        isSwitch: true,
+        x: 1215,
+        y: 580,
+        r: 34,
+        locked: false,
+        cleared: false,
+        kind: isExtraMode ? 'retHub' : 'extra'
+      });
     }
+  }
+
+  function enterHub() {
+    gameState.scene = 'HUB';
+    bullets = []; lasers = []; guides = []; particles = [];
+    player.swimMode = false;
+    audio.startHubBGM(isExtraMode);
+
+    const exUnlocked = devState.unlockChains || (saveData && saveData.extraUnlocked);
+    const shouldPlayIntro = !isExtraMode && !devState.unlockChains && saveData && saveData.extraUnlocked && !saveData.extraIntroShown;
+
+    if (shouldPlayIntro) {
+      hubAnim.active = true;
+      hubAnim.timer = 0;
+      hubAnim.bridgeProgress = 0;
+      hubAnim.gateOpen = 0;
+      saveData.extraIntroShown = true;
+      writeSave();
+      audio.playGateOpen();
+    } else {
+      hubAnim.active = false;
+      hubAnim.bridgeProgress = exUnlocked ? 1 : 0;
+      hubAnim.gateOpen = exUnlocked ? 1 : 0;
+    }
+
+    buildHubWarpsAndPlatforms(exUnlocked);
 
     player.x = 76; player.y = 630 - player.visualH / 2;
     player.vx = 0; player.vy = 0; player.alive = true; player.jumpsLeft = 2;
     updateHUD(); applyTouchLayout();
   }
 
-  // ==========================================
-  // ステージ構築（手書き設計図準拠・全床下から貫通不可）
-  // ==========================================
   function enterStage(idx, ex) {
     stageIdx = idx; isExtraMode = ex;
     gameState.scene = 'STAGE';
@@ -586,31 +607,27 @@
       ];
       player.x = W / 2;
     } else if (idx === 1) {
-      // ② 雪：中央2×2足場
       platforms = [...wall, ground,
-        { x: 340, y: 515, w: 210, h: 18, type: 'plat', state: 'solid' },
-        { x: 670, y: 515, w: 210, h: 18, type: 'plat', state: 'solid' },
-        { x: 340, y: 385, w: 210, h: 18, type: 'plat', state: 'solid' },
-        { x: 670, y: 385, w: 210, h: 18, type: 'plat', state: 'solid' }
+        { x: 325, y: 525, w: 235, h: 18, type: 'plat', state: 'solid' },
+        { x: 645, y: 525, w: 235, h: 18, type: 'plat', state: 'solid' },
+        { x: 325, y: 410, w: 235, h: 18, type: 'plat', state: 'solid' },
+        { x: 645, y: 410, w: 235, h: 18, type: 'plat', state: 'solid' }
       ];
-      player.x = 150;
+      player.x = 140;
     } else if (idx === 2) {
-      // ③ 水中：地上＋中段2足場（途中で消えて10秒無限ジャンプ）
       platforms = [...wall, ground,
-        { x: 280, y: 485, w: 230, h: 18, type: 'plat', state: 'solid' },
-        { x: 670, y: 485, w: 230, h: 18, type: 'plat', state: 'solid' }
+        { x: 250, y: 485, w: 220, h: 18, type: 'plat', state: 'solid' },
+        { x: 700, y: 485, w: 220, h: 18, type: 'plat', state: 'solid' }
       ];
-      player.x = 360;
+      player.x = 340;
     } else if (idx === 3) {
-      // ④ レトロ：左足場経由で右上足場へ登る構造（狼でも到達可能）
       platforms = [...wall, ground,
-        { x: 260, y: 505, w: 210, h: 18, type: 'plat', state: 'solid' },
-        { x: 640, y: 530, w: 210, h: 18, type: 'plat', state: 'solid' },
-        { x: 610, y: 375, w: 220, h: 18, type: 'plat', state: 'solid' }
+        { x: 240, y: 525, w: 215, h: 18, type: 'plat', state: 'solid' },
+        { x: 610, y: 465, w: 205, h: 18, type: 'plat', state: 'solid' },
+        { x: 560, y: 345, w: 235, h: 18, type: 'plat', state: 'solid' }
       ];
-      player.x = 160;
+      player.x = 145;
     } else {
-      // ⑤ ピアノ：3段×2列の6足場（EX残り1/3で床破壊）
       platforms = [...wall, ground,
         { x: 240, y: 535, w: 195, h: 16, type: 'plat', state: 'solid' },
         { x: 560, y: 535, w: 195, h: 16, type: 'plat', state: 'solid' },
@@ -628,75 +645,115 @@
 
     audio.startStageBGM(idx, ex, (bar, beat) => {
       if (gameState.scene !== 'STAGE' || !player.alive || stageState.cleared || gameState.paused) return;
-      stageState.bossPulse = 1.0;
-      stageState.beatFlash = 0.22;
+      stageState.bossPulse = 1.0; stageState.beatFlash = 0.22;
       spawnStagePatterns(idx, ex, bar, beat);
     });
   }
 
   function spawnStagePatterns(idx, ex, bar, beat) {
     const [bx, by] = STAGE_SPECS[idx].boss;
-    const addB = (x, y, vx, vy, r, color, glow, shape = 'circle', w = r * 2, h = r * 2, wave = 0) =>
-      bullets.push({ x, y, vx, vy, r, color, glow, shape, w, h, wave, age: 0, rot: Math.atan2(vy, vx) });
+    const addB = (x, y, vx, vy, r, color, glow, shape = 'circle', w = r * 2, h = r * 2, wave = 0, accel = 1) =>
+      bullets.push({ x, y, vx, vy, r, color, glow, shape, w, h, wave, accel, age: 0, rot: Math.atan2(vy, vx) });
+
+    if (ex && bar % 6 === 3 && beat === 0) {
+      const safeRight = Math.floor(bar / 6) % 2 === 0;
+      const dangerX1 = safeRight ? 24 : 740;
+      const dangerX2 = safeRight ? 540 : W - 24;
+      guides.push({ x: safeRight ? 820 : 120, y: 120, w: 340, h: 90, txt: safeRight ? 'DASH RIGHT!' : 'DASH LEFT!', age: 0, life: 120 });
+      lasers.push({ x1: (dangerX1 + dangerX2) / 2, y1: 24, x2: (dangerX1 + dangerX2) / 2, y2: H - 24, wf: 95, af: 55, w: dangerX2 - dangerX1, color: 'rgba(244,63,94,0.65)', t: 0 });
+      for (let k = 0; k < 8; k++) {
+        const py = 90 + k * 72;
+        addB(40, py, 5.4, 0, 7, '#fb7185', '#fff', 'diamond');
+        addB(W - 40, py, -5.4, 0, 7, '#fb7185', '#fff', 'diamond');
+      }
+    }
 
     if (idx === 0) {
-      // ① 草原：最下段左右から来る弾幕は削除済み
-      const pat = Math.floor(bar / 2) % 6;
-      const n = ex ? 10 : 8;
+      const pat = Math.floor(bar / 2) % 6, n = ex ? 10 : 8;
       for (let i = 0; i < n; i++) {
-        const a = (Math.PI * 2 / n) * i + beat * 0.22;
-        const sp = ex ? 4.0 : 3.2;
+        const a = (Math.PI * 2 / n) * i + beat * 0.22, sp = ex ? 4.0 : 3.2;
         addB(bx, by, Math.cos(a) * sp, Math.sin(a) * sp, 7, ex ? '#38bdf8' : '#ff4d6d', '#fff', pat % 2 ? 'diamond' : 'circle');
       }
       if (pat >= 2 && beat % 2 === 0) {
         const aim = Math.atan2(player.y - by, player.x - bx);
         addB(bx, by, Math.cos(aim) * (ex ? 4.6 : 3.8), Math.sin(aim) * (ex ? 4.6 : 3.8), 7, '#ffd166', '#fff');
       }
-    } else if (idx === 1) {
-      // ② 雪：濃紺・バイオレット・シアンで視認性確保
-      const lanes = [590, 480, 355, 240];
-      const ty = lanes[(bar + beat) % lanes.length];
-      const a = Math.atan2(ty - by, 220 - bx);
-      const sp = ex ? 5.1 : 4.0;
-      addB(bx - 24, by, Math.cos(a) * sp, Math.sin(a) * sp, 7, ex ? '#67e8f9' : '#1e3a8a', '#bae6fd', 'needle');
-      if (ex) addB(bx - 24, by, Math.cos(a + 0.16) * sp * 0.9, Math.sin(a + 0.16) * sp * 0.9, 7, '#7c3aed', '#e9d5ff', 'star');
-      const dropX = 140 + ((bar * 230 + beat * 310) % (W - 280));
-      addB(dropX, 34, Math.sin(bar + beat) * 1.1, ex ? 3.8 : 3.0, 6, '#0284c7', '#fff', 'diamond');
-    } else if (idx === 2) {
-      // ③ 水中：コーラル・ライム発光弾
-      for (let i = 0; i < (ex ? 5 : 4); i++) {
-        const a = Math.PI * 0.72 + (i / 3) * 0.56 + Math.sin(bar + beat) * 0.12;
-        const sp = ex ? 4.3 : 3.4;
-        addB(bx - 20, by, Math.cos(a) * sp, Math.sin(a) * sp, 7.5, i % 2 ? '#a3e635' : '#fb7185', '#fff', i % 2 ? 'circle' : 'ring', 16, 16, ex ? 1.5 : 0.9);
+      if (bar % 2 === 0) {
+        const fromLeft = beat % 2 === 0;
+        for (let r = 0; r < 4; r++) {
+          const y = 260 + r * 95;
+          addB(fromLeft ? 36 : W - 36, y, fromLeft ? 3.8 : -3.8, 0, 6.5, '#34d399', '#fff', 'ring', 14, 14, 0.7);
+        }
       }
-      if (beat % 2 === 0) addB(160 + ((bar * 290 + beat * 210) % (W - 320)), H - 20, 0, -(ex ? 3.5 : 2.7), 8, '#f97316', '#fde047', 'ring');
+      if (bar >= 1) {
+        const rainX = 120 + ((beat * 260 + bar * 97) % (W - 240));
+        addB(rainX, 32, 0, ex ? 4.1 : 3.2, 6, '#93c5fd', '#fff', 'needle');
+      }
+    } else if (idx === 1) {
+      const lanes = [595, 490, 380, 260], ty = lanes[(bar + beat) % lanes.length];
+      const a = Math.atan2(ty - by, 210 - bx), sp = ex ? 4.8 : 3.8;
+      addB(bx - 24, by, Math.cos(a) * sp, Math.sin(a) * sp, 7, ex ? '#67e8f9' : '#1e3a8a', '#bae6fd', 'needle');
+      if (ex) {
+        addB(bx - 24, by, Math.cos(a + 0.18) * sp * 0.9, Math.sin(a + 0.18) * sp * 0.9, 7, '#7c3aed', '#e9d5ff', 'star');
+        addB(bx - 24, by, Math.cos(a - 0.18) * sp * 0.9, Math.sin(a - 0.18) * sp * 0.9, 7, '#7c3aed', '#e9d5ff', 'star');
+      }
+      const laneX = 180 + ((beat * 235 + (bar % 2) * 115) % (W - 360));
+      addB(laneX, 34, Math.sin(bar) * 1.1, ex ? 3.5 : 2.8, 6, '#0284c7', '#fff', 'diamond');
+      if (bar % 3 === 1 && beat === 2) {
+        addB(36, 460, 4.7, -0.4, 7, '#e0f2fe', '#fff', 'bar', 32, 12);
+        addB(W - 36, 330, -4.7, 0.4, 7, '#e0f2fe', '#fff', 'bar', 32, 12);
+      }
+    } else if (idx === 2) {
+      const count = ex ? 5 : 4;
+      for (let i = 0; i < count; i++) {
+        const a = Math.PI * 0.75 + (i / (count - 1)) * 0.48 + Math.sin(bar * 0.7) * 0.1;
+        const sp = ex ? 4.1 : 3.2;
+        addB(bx - 20, by, Math.cos(a) * sp, Math.sin(a) * sp, 7.5, i % 2 ? '#a3e635' : '#fb7185', '#fff', i % 2 ? 'circle' : 'ring', 16, 16, ex ? 1.1 : 0.6);
+      }
+      if (beat % 2 === 0) {
+        const bubbleX = 180 + ((bar * 260 + beat * 220) % (W - 360));
+        addB(bubbleX, H - 20, 0, -(ex ? 3.2 : 2.5), 8, '#f97316', '#fde047', 'ring');
+      }
+      if (stageState.waterState === 'swim' && beat === 0) {
+        for (let k = 0; k < 5; k++) {
+          const x = 220 + k * 210;
+          addB(x, 36, 0, 3.0, 7, '#38bdf8', '#fff', 'circle');
+          addB(x, H - 36, 0, -3.0, 7, '#38bdf8', '#fff', 'circle');
+        }
+      }
     } else if (idx === 3) {
-      // ④ レトロ：ピクセル四角弾＋下段封鎖レーザー
       const fan = ex ? 5 : 3;
       for (let i = 0; i < fan; i++) {
-        const a = Math.PI + (i - (fan - 1) / 2) * 0.28 + Math.sin(bar * 0.6) * 0.25;
-        const sp = ex ? 4.9 : 3.9;
+        const a = Math.PI + (i - (fan - 1) / 2) * 0.25 + Math.sin(bar * 0.5) * 0.18;
+        const sp = ex ? 4.6 : 3.7;
         addB(bx - 20, by, Math.cos(a) * sp, Math.sin(a) * sp, 7, i % 2 ? '#f472b6' : '#22d3ee', '#fff', 'pixel');
       }
       if (bar % 4 === 1 && beat === 0) {
-        guides.push({ x: 250, y: 310, w: 580, h: 220, txt: 'CLIMB LEFT -> TOP RIGHT!', age: 0, life: 130 });
-        lasers.push({ x1: 0, y1: 615, x2: W, y2: 615, wf: 95, af: 65, w: 30, color: '#a3e635', t: 0 });
+        guides.push({ x: 240, y: 290, w: 620, h: 220, txt: 'CLIMB LEFT -> TOP RIGHT!', age: 0, life: 135 });
+        lasers.push({ x1: 0, y1: 615, x2: W, y2: 615, wf: 110, af: 60, w: 28, color: '#a3e635', t: 0 });
+      }
+      if (bar % 3 === 2 && beat === 1) {
+        const lx = 340 + ((bar * 190) % 620);
+        lasers.push({ x1: lx, y1: 24, x2: lx, y2: H - 24, wf: 85, af: 45, w: 36, color: '#22d3ee', t: 0 });
+      }
+      if (beat === 3) {
+        addB(36, 260 + (bar % 3) * 110, 4.8, 0, 8, '#facc15', '#fff', 'pixel');
       }
     } else {
-      // ⑤ ピアノ：鍵盤バー弾＋高速連打（EX残り1/3で床破壊）
       const rows = [595, 495, 380, 265];
       addB(bx - 24, rows[(bar + beat) % rows.length], -(ex ? 5.9 : 4.8), 0, 7, beat % 2 ? '#f43f5e' : '#fbbf24', '#fff', 'bar', 34, 11);
       for (let k = 0; k < (ex ? 3 : 2); k++) {
-        const a = Math.PI * 1.05 + (k - 1) * 0.22 + Math.sin(bar + beat) * 0.35;
-        const sp = ex ? 5.6 : 4.6;
+        const a = Math.PI * 1.05 + (k - 1) * 0.22 + Math.sin(bar + beat) * 0.35, sp = ex ? 5.6 : 4.6;
         addB(bx - 20, by - 25, Math.cos(a) * sp, Math.sin(a) * sp, 6.5, '#ffffff', '#fde047', 'needle');
+      }
+      if (bar % 2 === 0 && beat % 2 === 0) {
+        const px = 160 + ((bar * 173 + beat * 290) % (W - 360));
+        addB(px, 34, 0, ex ? 5.2 : 4.2, 7, '#c084fc', '#fff', 'bar', 26, 12);
+        addB(px + 90, H - 34, 0, -(ex ? 4.8 : 3.9), 7, '#f472b6', '#fff', 'bar', 26, 12);
       }
     }
   }
 
-  // ==========================================
-  // 先読みカンニングTAS AI（内部データ＆軌道予測）
-  // ==========================================
   function computeTasInput() {
     if (gameState.scene !== 'STAGE' || !player.alive || stageState.cleared) {
       return { moveLeft: false, moveRight: false, wantJump: false };
@@ -704,7 +761,7 @@
     const spec = CHAR_SPECS[settings.charIdx] || CHAR_SPECS[0];
     let goalX = 560, goalY = 560;
     if (stageIdx === 2 && stageState.waterState !== 'normal') { goalX = 520; goalY = 310; }
-    else if (stageIdx === 3) { goalX = lasers.some(l => l.y1 > 560) ? 700 : 360; goalY = lasers.some(l => l.y1 > 560) ? 330 : 465; }
+    else if (stageIdx === 3) { goalX = lasers.some(l => l.y1 > 560) ? 680 : 350; goalY = lasers.some(l => l.y1 > 560) ? 315 : 495; }
     else if (stageIdx === 4 && stageState.floorDestroyed) { goalX = 480; goalY = 370; }
     if (guides.length) { const g = guides[guides.length - 1]; goalX = g.x + g.w / 2; goalY = g.y + g.h / 2; }
 
@@ -731,16 +788,14 @@
         if ((stageIdx === 2 || stageState.floorDestroyed) && sy > H - 28) pen += 60000;
         for (const b of bullets) {
           const bx = b.x + b.vx * t, by = b.y + b.vy * t;
-          const d = Math.hypot(sx - bx, sy - by) - (player.hitRadius + b.r * 0.8 + 10);
-          if (d < 0) pen += 30000 / t;
+          if (Math.hypot(sx - bx, sy - by) - (player.hitRadius + b.r * 0.8 + 10) < 0) pen += 30000 / t;
         }
         for (const l of lasers) {
           const lt = l.t + t;
           if (lt >= l.wf - 8 && lt <= l.wf + l.af) {
             const l2 = (l.x2 - l.x1) ** 2 + (l.y2 - l.y1) ** 2;
             const proj = l2 ? Math.max(0, Math.min(1, ((sx - l.x1) * (l.x2 - l.x1) + (sy - l.y1) * (l.y2 - l.y1)) / l2)) : 0;
-            const dist = Math.hypot(sx - (l.x1 + proj * (l.x2 - l.x1)), sy - (l.y1 + proj * (l.y2 - l.y1)));
-            if (dist < l.w * 0.5 + 18) pen += 35000 / t;
+            if (Math.hypot(sx - (l.x1 + proj * (l.x2 - l.x1)), sy - (l.y1 + proj * (l.y2 - l.y1))) < l.w * 0.5 + 18) pen += 35000 / t;
           }
         }
       }
@@ -750,9 +805,6 @@
     return { moveLeft: bestAct[0] < 0, moveRight: bestAct[0] > 0, wantJump: !!bestAct[2] };
   }
 
-  // ==========================================
-  // 固定60fps物理更新
-  // ==========================================
   function updatePlayer() {
     if (!player.alive) {
       if (input.retryPressed) {
@@ -774,7 +826,9 @@
     let jumpTrig = input.jumpPressed;
     let jumpHold = input.jumpHeld;
 
-    if (devState.tasMode && gameState.scene === 'STAGE') {
+    if (gameState.scene === 'HUB' && hubAnim.active) {
+      moveL = false; moveR = false; jumpTrig = false; jumpHold = false;
+    } else if (devState.tasMode && gameState.scene === 'STAGE') {
       const tas = computeTasInput();
       moveL = tas.moveLeft; moveR = tas.moveRight;
       if (tas.wantJump) { jumpTrig = true; jumpHold = true; }
@@ -785,15 +839,9 @@
     else { player.vx = 0; player.animFrame = 0; }
 
     if (jumpTrig) {
-      if (player.swimMode) {
-        player.vy = -spec.jump1 * 0.72; audio.playJump(false);
-      } else if (player.grounded) {
-        player.vy = -spec.jump1; player.grounded = false; player.jumpsLeft = 1;
-        audio.playJump(false); spawnParticles(player.x, player.y + 15, '#ffffff', 6, 3);
-      } else if (player.jumpsLeft > 0) {
-        player.vy = -spec.jump2; player.jumpsLeft--;
-        audio.playJump(true); spawnParticles(player.x, player.y + 15, '#70e0ff', 10, 4);
-      }
+      if (player.swimMode) { player.vy = -spec.jump1 * 0.72; audio.playJump(false); }
+      else if (player.grounded) { player.vy = -spec.jump1; player.grounded = false; player.jumpsLeft = 1; audio.playJump(false); spawnParticles(player.x, player.y + 15, '#ffffff', 6, 3); }
+      else if (player.jumpsLeft > 0) { player.vy = -spec.jump2; player.jumpsLeft--; audio.playJump(true); spawnParticles(player.x, player.y + 15, '#70e0ff', 10, 4); }
     }
     input.jumpPressed = false;
 
@@ -817,32 +865,34 @@
       if (p.state === 'broken') continue;
       if (!(player.x + hw > p.x && player.x - hw < p.x + p.w)) continue;
       if (p.type === 'plat' || p.type === 'mtn_plat') {
-        if (player.vy >= 0 && (prevY + hh) <= p.y + 6 && (player.y + hh) >= p.y) {
-          player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
-        }
+        if (player.vy >= 0 && (prevY + hh) <= p.y + 6 && (player.y + hh) >= p.y) { player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2; }
       } else {
-        // 全床：下から貫通不可
-        if (player.vy >= 0 && (prevY + hh) <= p.y + 10 && (player.y + hh) >= p.y) {
-          player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
-        } else if (player.vy < 0 && (prevY - hh) >= (p.y + p.h - 10) && (player.y - hh) <= (p.y + p.h)) {
-          player.y = p.y + p.h + hh; player.vy = 0;
-        }
+        if (player.vy >= 0 && (prevY + hh) <= p.y + 10 && (player.y + hh) >= p.y) { player.y = p.y - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2; }
+        else if (player.vy < 0 && (prevY - hh) >= (p.y + p.h - 10) && (player.y - hh) <= (p.y + p.h)) { player.y = p.y + p.h + hh; player.vy = 0; }
       }
     }
   }
 
   function updateHub() {
+    if (hubAnim.active) {
+      hubAnim.timer++;
+      if (hubAnim.timer % 6 === 0) gameState.shakeTimer = Math.max(gameState.shakeTimer, 4);
+      hubAnim.gateOpen = Math.min(1, hubAnim.timer / 55);
+      hubAnim.bridgeProgress = Math.min(1, Math.max(0, (hubAnim.timer - 35) / 85));
+      if (hubAnim.timer === 40) spawnParticles(1248, 560, '#ff758f', 48, 10);
+      if (hubAnim.timer >= 180) {
+        hubAnim.active = false;
+        buildHubWarpsAndPlatforms(true);
+      }
+    }
+
     updatePlayer();
-    if (!player.alive) return;
+    if (!player.alive || hubAnim.active) return;
     for (const w of warps) {
       if (Math.hypot(player.x - w.x, player.y - w.y) < w.r + 12) {
         if (w.locked) continue;
         audio.playWarp();
-        if (w.isSwitch) {
-          isExtraMode = !isExtraMode;
-          enterHub();
-          return;
-        }
+        if (w.isSwitch) { isExtraMode = !isExtraMode; enterHub(); return; }
         if (w.cleared && !devState.unlockChains) continue;
         enterStage(w.id, isExtraMode);
         return;
@@ -855,7 +905,6 @@
     if (stageState.bossPulse > 0) stageState.bossPulse = Math.max(0, stageState.bossPulse - 0.05);
     if (stageState.beatFlash > 0) stageState.beatFlash = Math.max(0, stageState.beatFlash - 0.02);
 
-    // ③ 水中：直前予兆（点滅・警告）→ 10秒間床消滅＆無限ジャンプ
     if (stageIdx === 2 && player.alive && !stageState.cleared) {
       stageState.waterTimer++;
       if (stageState.waterState === 'normal' && stageState.waterTimer >= 840) {
@@ -865,18 +914,15 @@
       } else if (stageState.waterState === 'warn' && stageState.waterTimer >= 110) {
         stageState.waterState = 'swim'; stageState.waterTimer = 0;
         platforms.forEach(p => { if (p.type !== 'wall') p.state = 'broken'; });
-        player.swimMode = true;
-        spawnParticles(W / 2, 640, '#38bdf8', 36, 9);
+        player.swimMode = true; spawnParticles(W / 2, 640, '#38bdf8', 36, 9);
       } else if (stageState.waterState === 'swim' && stageState.waterTimer >= 600) {
         stageState.waterState = 'normal'; stageState.waterTimer = 0;
         platforms.forEach(p => { p.state = 'solid'; });
-        player.swimMode = false;
-        if (player.y > 600) player.y = 595;
+        player.swimMode = false; if (player.y > 600) player.y = 595;
       }
       if (player.y > H + 12) killPlayer();
     }
 
-    // ⑤ EX-5：残り1/3で下の床が破壊されて消滅
     const prog = 1 - stageState.timer / stageState.duration;
     if (stageIdx === 4 && isExtraMode && !stageState.floorDestroyed && prog >= 2 / 3) {
       stageState.floorDestroyed = true;
@@ -889,8 +935,8 @@
 
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i]; b.age++;
-      b.x += b.vx + (b.wave ? Math.cos(b.age * 0.09) * b.wave : 0);
-      b.y += b.vy;
+      if (b.accel && b.accel !== 1) { b.vx *= b.accel; b.vy *= b.accel; }
+      b.x += b.vx + (b.wave ? Math.cos(b.age * 0.09) * b.wave : 0); b.y += b.vy;
       if (b.x < -80 || b.x > W + 80 || b.y < -80 || b.y > H + 80) { bullets.splice(i, 1); continue; }
       if (player.alive && !stageState.cleared) {
         const hitOk = b.shape === 'bar'
@@ -905,8 +951,7 @@
       if (player.alive && !stageState.cleared && l.t > l.wf && l.t <= l.wf + l.af) {
         const l2 = (l.x2 - l.x1) ** 2 + (l.y2 - l.y1) ** 2;
         const proj = l2 ? Math.max(0, Math.min(1, ((player.x - l.x1) * (l.x2 - l.x1) + (player.y - l.y1) * (l.y2 - l.y1)) / l2)) : 0;
-        const dist = Math.hypot(player.x - (l.x1 + proj * (l.x2 - l.x1)), player.y - (l.y1 + proj * (l.y2 - l.y1)));
-        if (dist < l.w * 0.42 + player.hitRadius) killPlayer();
+        if (Math.hypot(player.x - (l.x1 + proj * (l.x2 - l.x1)), player.y - (l.y1 + proj * (l.y2 - l.y1))) < l.w * 0.42 + player.hitRadius) killPlayer();
       }
       if (l.t > l.wf + l.af) lasers.splice(i, 1);
     }
@@ -921,10 +966,7 @@
         spawnParticles(stageState.returnWarp.x, stageState.returnWarp.y, '#74c69d', 55, 11);
         if (saveData) {
           if (isExtraMode) saveData.clearedEx[stageIdx] = true;
-          else {
-            saveData.cleared[stageIdx] = true;
-            if (stageIdx === 4) saveData.extraUnlocked = true;
-          }
+          else { saveData.cleared[stageIdx] = true; if (stageIdx === 4) saveData.extraUnlocked = true; }
           writeSave();
         }
       }
@@ -936,9 +978,6 @@
     }
   }
 
-  // ==========================================
-  // 描画関数群
-  // ==========================================
   function drawChar(x, y, ci, facing, animFrame, swim) {
     ctx.save(); ctx.translate(x, y); ctx.scale(facing, 1);
     const bob = Math.sin(animFrame) * 1.5, stride = Math.sin(animFrame) * 4;
@@ -976,22 +1015,12 @@
     for (const p of platforms) {
       if (p.state === 'broken') continue;
       if (p.state === 'warn' && Math.floor(stageState.waterTimer / 6) % 2 === 0) {
-        ctx.fillStyle = 'rgba(248, 113, 113, 0.55)';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        continue;
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.55)'; ctx.fillRect(p.x, p.y, p.w, p.h); continue;
       }
-      if (isExtraMode && gameState.scene === 'STAGE') {
-        ctx.fillStyle = '#450a0a'; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(p.x, p.y, p.w, 4);
-      } else if (p.type === 'mtn_ground' || p.type === 'ground') {
-        ctx.fillStyle = '#2b2d42'; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#52b788'; ctx.fillRect(p.x, p.y, p.w, 12);
-      } else if (p.type === 'mtn_wall' || p.type === 'wall') {
-        ctx.fillStyle = '#1d2030'; ctx.fillRect(p.x, p.y, p.w, p.h);
-      } else {
-        ctx.fillStyle = '#4a4e69'; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#9a8c98'; ctx.fillRect(p.x, p.y, p.w, 5);
-      }
+      if (isExtraMode && gameState.scene === 'STAGE') { ctx.fillStyle = '#450a0a'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#ef4444'; ctx.fillRect(p.x, p.y, p.w, 4); }
+      else if (p.type === 'mtn_ground' || p.type === 'ground') { ctx.fillStyle = '#2b2d42'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#52b788'; ctx.fillRect(p.x, p.y, p.w, 12); }
+      else if (p.type === 'mtn_wall' || p.type === 'wall') { ctx.fillStyle = '#1d2030'; ctx.fillRect(p.x, p.y, p.w, p.h); }
+      else { ctx.fillStyle = '#4a4e69'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#9a8c98'; ctx.fillRect(p.x, p.y, p.w, 5); }
     }
   }
 
@@ -1011,11 +1040,8 @@
 
   function drawHub(time) {
     const sky = ctx.createLinearGradient(0, 0, 0, 630);
-    if (isExtraMode) {
-      sky.addColorStop(0, '#2b040a'); sky.addColorStop(0.55, '#7f1d1d'); sky.addColorStop(1, '#1c0404');
-    } else {
-      sky.addColorStop(0, '#141e30'); sky.addColorStop(0.55, '#3b4d7a'); sky.addColorStop(1, '#8d99ae');
-    }
+    if (isExtraMode) { sky.addColorStop(0, '#2b040a'); sky.addColorStop(0.55, '#7f1d1d'); sky.addColorStop(1, '#1c0404'); }
+    else { sky.addColorStop(0, '#141e30'); sky.addColorStop(0.55, '#3b4d7a'); sky.addColorStop(1, '#8d99ae'); }
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
     ctx.fillStyle = isExtraMode ? '#450a0a' : '#25324b';
@@ -1024,25 +1050,56 @@
     ctx.fill();
 
     drawPlatforms();
+
+    // 右側EXルートの道（橋・通路・開通ゲート）
+    const exUnlocked = devState.unlockChains || (saveData && saveData.extraUnlocked);
+    if (exUnlocked || hubAnim.active) {
+      const bridgeW = 160 * hubAnim.bridgeProgress;
+      ctx.fillStyle = isExtraMode ? '#7f1d1d' : '#4a1525';
+      ctx.fillRect(1120, 616, bridgeW, 18);
+      ctx.fillStyle = '#ff758f';
+      ctx.fillRect(1120, 614, bridgeW, 4);
+
+      // ゲート柱
+      const gateY = 470 - hubAnim.gateOpen * 165;
+      ctx.fillStyle = '#9d0208';
+      ctx.fillRect(1152, gateY, 14, 160);
+      ctx.fillRect(1264, gateY, 14, 160);
+      ctx.strokeStyle = 'rgba(255,117,143,0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1166, 480, 98, 150);
+    }
+
     for (const w of warps) {
       const frames = w.locked ? warpSprites.locked : (warpSprites[w.kind] || warpSprites.active);
       drawSpriteWarp(w.x, w.y, w.r, time, frames, w.locked, w.cleared);
     }
+
     if (player.alive) drawChar(player.x, player.y, settings.charIdx, player.facing, player.animFrame, false);
+
+    // 解放カットインバナー
+    if (hubAnim.active) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 5, 10, 0.72)';
+      ctx.fillRect(0, H / 2 - 68, W, 136);
+      ctx.textAlign = 'center';
+      ctx.font = '900 44px sans-serif';
+      ctx.fillStyle = '#ff758f';
+      ctx.fillText('RIGHT PATH OPENED', W / 2, H / 2 - 4);
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText('Proceed to the far right gate...', W / 2, H / 2 + 38);
+      ctx.restore();
+    }
   }
 
   function drawStage(time) {
-    const pal = [
-      ['#4ea8de', '#caf0f8'], ['#bae6fd', '#f8fafc'], ['#0369a1', '#082f49'], ['#1e1b4b', '#090d16'], ['#18181b', '#311042']
-    ][stageIdx];
+    const pal = [['#4ea8de', '#caf0f8'], ['#bae6fd', '#f8fafc'], ['#0369a1', '#082f49'], ['#1e1b4b', '#090d16'], ['#18181b', '#311042']][stageIdx];
     const sky = ctx.createLinearGradient(0, 0, 0, 640);
-    sky.addColorStop(0, isExtraMode ? '#3f0710' : pal[0]);
-    sky.addColorStop(1, isExtraMode ? '#0a0103' : pal[1]);
+    sky.addColorStop(0, isExtraMode ? '#3f0710' : pal[0]); sky.addColorStop(1, isExtraMode ? '#0a0103' : pal[1]);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-    if (stageState.beatFlash > 0) {
-      ctx.fillStyle = `rgba(255,255,255,${stageState.beatFlash * 0.25})`; ctx.fillRect(0, 0, W, H);
-    }
+    if (stageState.beatFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${stageState.beatFlash * 0.25})`; ctx.fillRect(0, 0, W, H); }
 
     for (const g of guides) {
       ctx.fillStyle = 'rgba(250,204,21,0.16)'; ctx.fillRect(g.x, g.y, g.w, g.h);
@@ -1082,12 +1139,10 @@
 
     ctx.textAlign = 'center';
     if (stageState.cleared) {
-      ctx.font = '900 48px sans-serif'; ctx.fillStyle = '#ffd166';
-      ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
+      ctx.font = '900 48px sans-serif'; ctx.fillStyle = '#ffd166'; ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
       drawSpriteWarp(stageState.returnWarp.x, stageState.returnWarp.y, stageState.returnWarp.r, time, warpSprites.retHub, false, false);
     } else {
-      ctx.font = '900 42px monospace';
-      ctx.fillStyle = stageState.timer <= 5.0 ? '#ff4d6d' : '#fff';
+      ctx.font = '900 42px monospace'; ctx.fillStyle = stageState.timer <= 5.0 ? '#ff4d6d' : '#fff';
       ctx.fillText(stageState.timer.toFixed(2), W / 2, 68);
     }
 
@@ -1100,16 +1155,12 @@
     }
   }
 
-  // ==========================================
-  // 固定60fpsタイムステップループ（PC倍速バグ対策）
-  // ==========================================
   const STEP_MS = 1000 / 60;
   let lastNow = performance.now(), accMs = 0;
 
   function render(nowMs) {
     const dtMs = Math.min(100, nowMs - lastNow);
-    lastNow = nowMs;
-    accMs += dtMs;
+    lastNow = nowMs; accMs += dtMs;
 
     while (accMs >= STEP_MS) {
       if (!gameState.paused) {
@@ -1132,19 +1183,13 @@
     else if (gameState.scene === 'STAGE') drawStage(time);
     else { ctx.fillStyle = '#0b0d14'; ctx.fillRect(0, 0, W, H); }
 
-    for (const pt of particles) {
-      ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
-    }
+    for (const pt of particles) { ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size); }
     ctx.globalAlpha = 1;
     if (gameState.flashAlpha > 0) { ctx.fillStyle = `rgba(255,255,255,${gameState.flashAlpha})`; ctx.fillRect(0, 0, W, H); }
     ctx.restore();
     requestAnimationFrame(render);
   }
 
-  // ==========================================
-  // UI・モーダル制御
-  // ==========================================
   function updateHUD() {
     document.getElementById('hud-bar').classList.toggle('hidden', gameState.scene === 'TITLE');
     document.getElementById('hud-deaths').textContent = `DEATHS: ${saveData ? saveData.deaths : 0}`;
@@ -1155,15 +1200,13 @@
   }
 
   function showTitleScreen() {
-    audio.stopAll(); gameState.scene = 'TITLE'; gameState.paused = false; isExtraMode = false;
-    document.getElementById('title-screen').classList.remove('hidden');
-    document.getElementById('title-screen').classList.add('active');
+    audio.stopAll(); gameState.scene = 'TITLE'; gameState.paused = false; isExtraMode = false; hubAnim.active = false;
+    document.getElementById('title-screen').classList.remove('hidden'); document.getElementById('title-screen').classList.add('active');
     document.getElementById('btn-continue').disabled = !saveData;
     updateHUD(); applyTouchLayout();
   }
   function hideTitleScreen() {
-    document.getElementById('title-screen').classList.add('hidden');
-    document.getElementById('title-screen').classList.remove('active');
+    document.getElementById('title-screen').classList.add('hidden'); document.getElementById('title-screen').classList.remove('active');
   }
 
   document.querySelectorAll('.char-btn').forEach(btn => {
@@ -1218,9 +1261,7 @@
       document.getElementById('dev-panel-box').classList.remove('hidden');
       document.getElementById('gear-btn').classList.add('dev-active');
       updateHUD();
-    } else {
-      document.getElementById('dev-pass-msg').textContent = 'パスワードが違います。';
-    }
+    } else { document.getElementById('dev-pass-msg').textContent = 'パスワードが違います。'; }
   });
 
   document.getElementById('dev-god').addEventListener('change', e => { devState.godMode = e.target.checked; });
