@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>I Wanna Be The Survivor (製品版)</title>
+<title>I Wanna Be The Survivor</title>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: #090a0f; color: #fff; font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', sans-serif; overflow: hidden; display: flex; justify-content: center; align-items: center; }
@@ -17,20 +17,18 @@
   .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; pointer-events: none; }
   .overlay.active { pointer-events: auto; }
   #title-screen { background: radial-gradient(circle at center, #243154 0%, #0b0d14 100%); }
-  .title-badge { background: #e63946; color: #fff; font-size: clamp(11px, 1.5vw, 15px); font-weight: bold; padding: 4px 14px; border-radius: 20px; margin-bottom: 10px; box-shadow: 0 0 15px rgba(230,57,70,0.6); }
-  .game-title { font-size: clamp(24px, 4.8vw, 54px); font-weight: 900; text-align: center; text-shadow: 0 4px 0 #7a121b, 0 0 25px rgba(255,70,85,0.5); margin-bottom: 6px; }
-  .game-subtitle { font-size: clamp(14px, 2.2vw, 22px); color: #ffd166; font-weight: 800; margin-bottom: 22px; }
+  .game-title { font-size: clamp(24px, 4.8vw, 54px); font-weight: 900; text-align: center; text-shadow: 0 4px 0 #7a121b, 0 0 25px rgba(255,70,85,0.5); margin-bottom: 24px; }
   .menu-buttons { display: flex; flex-direction: column; gap: 12px; width: clamp(220px, 28vw, 310px); }
   .btn { background: linear-gradient(180deg, #2b324d 0%, #1a1f33 100%); border: 2px solid #5c6b9c; color: #fff; font-size: clamp(16px, 2.1vw, 21px); font-weight: 800; padding: 11px 20px; border-radius: 8px; cursor: pointer; transition: 0.12s; }
   .btn:hover:not(:disabled) { border-color: #ffd166; box-shadow: 0 0 18px rgba(255,209,102,0.4); transform: translateY(-2px); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  .char-selector { margin-top: 16px; background: rgba(15, 20, 35, 0.78); border: 1.5px solid #5c6b9c; border-radius: 10px; padding: 10px 16px; width: clamp(280px, 38vw, 420px); text-align: center; }
-  .char-selector-title { font-size: 12px; color: #ffd166; font-weight: 800; margin-bottom: 8px; }
-  .char-buttons { display: flex; gap: 8px; justify-content: center; }
-  .char-btn { flex: 1; padding: 8px 6px; border-radius: 7px; border: 1.5px solid #485680; background: #1a2035; color: #cbd5e1; font-weight: 800; font-size: 13px; cursor: pointer; }
+  .char-buttons { display: flex; flex-direction: column; gap: 10px; }
+  .char-btn { width: 100%; padding: 12px 10px; border-radius: 8px; border: 2px solid #485680; background: #1a2035; color: #cbd5e1; font-weight: 800; font-size: 16px; cursor: pointer; }
   .char-btn.active { border-color: #ffd166; background: #2c3759; color: #fff; box-shadow: 0 0 12px rgba(255,209,102,0.35); }
-  .char-desc { margin-top: 6px; font-size: 11px; color: #94a3b8; }
+  .char-desc { margin-top: 12px; font-size: 12px; color: #94a3b8; text-align: center; }
+
+  #version-label { position: absolute; right: 14px; bottom: 10px; font-size: 12px; color: #94a3b8; font-weight: 700; letter-spacing: 0.5px; pointer-events: none; }
 
   #gear-btn { position: absolute; top: 14px; right: 14px; width: clamp(44px, 5.2vw, 56px); height: clamp(44px, 5.2vw, 56px); background: rgba(25,30,48,0.88); border: 2px solid #5c6b9c; border-radius: 50%; color: #fff; font-size: clamp(22px, 2.8vw, 30px); display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 50; }
   #gear-btn.dev-active { border-color: #06d6a0; box-shadow: 0 0 14px rgba(6,214,160,0.6); }
@@ -92,15 +90,24 @@
   </div>
 
   <div id="title-screen" class="overlay active">
-    <div class="title-badge">PRODUCT EDITION / 5 STAGES</div>
     <h1 class="game-title">I Wanna Be The Survivor</h1>
-    <div class="game-subtitle">Endurance Boss Rush</div>
     <div class="menu-buttons">
       <button class="btn" id="btn-start">START</button>
       <button class="btn" id="btn-continue" disabled>CONTINUE</button>
+      <button class="btn" id="btn-character">CHARACTER</button>
     </div>
-    <div class="char-selector">
-      <div class="char-selector-title">CHARACTER SELECT</div>
+    <p style="position:absolute; bottom:14px; font-size:12px; color:#94a3b8;">
+      PC: [←][→]移動 / [↑][Z][Shift][Space]2段ジャンプ / [R]リトライ / [Esc]設定
+    </p>
+    <div id="version-label">Ver1.04</div>
+  </div>
+
+  <div id="char-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="width: min(92%, 340px);">
+      <div class="modal-title">
+        <span>CHARACTER SELECT</span>
+        <button class="btn-sm" id="btn-close-char">✕</button>
+      </div>
       <div class="char-buttons">
         <button class="char-btn active" data-char="0">BOY</button>
         <button class="char-btn" data-char="1">GIRL</button>
@@ -108,9 +115,6 @@
       </div>
       <div class="char-desc" id="char-desc-text">標準バランス型（当たり判定・サイズ共通）</div>
     </div>
-    <p style="position:absolute; bottom:14px; font-size:12px; color:#94a3b8;">
-      PC: [←][→]移動 / [↑][Z][Shift][Space]2段ジャンプ / [R]リトライ / [Esc]設定
-    </p>
   </div>
 
   <div id="touch-controls" class="hidden">
@@ -143,14 +147,6 @@
       </div>
 
       <div class="setting-row">
-        <span>キャラクター切替</span>
-        <select id="opt-char">
-          <option value="0">BOY (標準)</option>
-          <option value="1">GIRL (標準・同性能)</option>
-          <option value="2">WOLF (横速め・ジャンプ微低)</option>
-        </select>
-      </div>
-      <div class="setting-row">
         <span>タッチ操作ボタン表示</span>
         <select id="opt-touch-visible">
           <option value="auto">自動（タッチ端末で表示）</option>
@@ -182,7 +178,7 @@
       </div>
       <div class="setting-row">
         <span>当たり判定コア常時表示</span>
-        <input type="checkbox" id="opt-hitbox" checked style="width:20px; height:20px;">
+        <input type="checkbox" id="opt-hitbox" style="width:20px; height:20px;">
       </div>
 
       <div id="dev-lock-box" class="dev-section">
@@ -201,7 +197,7 @@
           <input type="checkbox" id="dev-god" style="width:20px; height:20px;">
         </div>
         <div class="setting-row">
-          <span>TASモード (先読みカンニングAI)</span>
+          <span>TASモード</span>
           <input type="checkbox" id="dev-tas" style="width:20px; height:20px;">
         </div>
         <div class="setting-row">
@@ -209,14 +205,12 @@
           <input type="checkbox" id="dev-unlock-chains" style="width:20px; height:20px;">
         </div>
         <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
-          <button class="btn-sm" id="dev-warp-hub">ハブ画面へ</button>
-          <button class="btn-sm" id="dev-warp-s1">Stage 1へ直行</button>
-          <button class="btn-sm" id="dev-toggle-ex">EXTRA切替</button>
           <button class="btn-sm danger" id="dev-reset-save">セーブ削除</button>
         </div>
       </div>
 
       <div class="modal-actions">
+        <button class="btn-sm" id="btn-to-hub">ハブ画面に戻る</button>
         <button class="btn-sm" id="btn-to-title">タイトル画面へ戻る</button>
       </div>
     </div>
@@ -228,7 +222,7 @@
   'use strict';
 
   const SAVE_KEY = 'iwbt_survivor_prod_save_v2';
-  const SETTINGS_KEY = 'iwbt_survivor_prod_settings_v1';
+  const SETTINGS_KEY = 'iwbt_survivor_prod_settings_v2';
   const DEV_PASS = '060612';
   const W = 1280, H = 720;
 
@@ -250,7 +244,7 @@
   ];
 
   let saveData = null;
-  let settings = { touchVisible: 'auto', btnSide: 'standard', btnVpos: 'bottom', sound: 'on', showHitbox: true, charIdx: 0 };
+  let settings = { touchVisible: 'auto', btnSide: 'standard', btnVpos: 'bottom', sound: 'on', showHitbox: false, charIdx: 0 };
   let devState = { unlocked: false, godMode: false, tasMode: false, unlockChains: false };
   let isExtraMode = false;
 
@@ -289,7 +283,6 @@
       btn.classList.toggle('active', Number(btn.dataset.char) === settings.charIdx);
     });
     document.getElementById('char-desc-text').textContent = spec.desc;
-    document.getElementById('opt-char').value = String(settings.charIdx);
     document.getElementById('hud-char').textContent = `CHAR: ${spec.name}`;
   }
 
@@ -404,6 +397,11 @@
   const input = { left: false, right: false, jumpPressed: false, jumpHeld: false, retryPressed: false };
   const touchFlags = { left: false, right: false };
 
+  function canOpenSettings() {
+    if (gameState.scene === 'STAGE' && player.alive && !stageState.cleared) return false;
+    return true;
+  }
+
   window.addEventListener('keydown', (e) => {
     if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
@@ -413,7 +411,7 @@
       input.jumpHeld = true;
     }
     if (e.code === 'KeyR') input.retryPressed = true;
-    if (e.code === 'Escape' && gameState.scene !== 'TITLE') openSettingsModal();
+    if (e.code === 'Escape' && gameState.scene !== 'TITLE' && canOpenSettings()) openSettingsModal();
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
@@ -554,6 +552,14 @@
     gameState.shakeTimer = 18; gameState.flashAlpha = 0.65;
     spawnParticles(player.x, player.y, '#ff2a4b', 40, 9);
     if (saveData) { saveData.deaths++; writeSave(); updateHUD(); }
+    updateGearButtonState();
+  }
+
+  function updateGearButtonState() {
+    const gearBtn = document.getElementById('gear-btn');
+    const locked = !canOpenSettings();
+    gearBtn.style.opacity = locked ? '0.35' : '1';
+    gearBtn.style.pointerEvents = locked ? 'none' : 'auto';
   }
 
   function buildHubWarpsAndPlatforms(exUnlocked) {
@@ -605,7 +611,7 @@
     buildHubWarpsAndPlatforms(exUnlocked);
     player.x = 76; player.y = 630 - player.visualH / 2;
     player.vx = 0; player.vy = 0; player.alive = true; player.jumpsLeft = 2;
-    updateHUD(); applyTouchLayout();
+    updateHUD(); applyTouchLayout(); updateGearButtonState();
   }
 
   function enterStage(idx, ex) {
@@ -672,7 +678,7 @@
 
     player.y = 640 - player.visualH / 2;
     player.vx = 0; player.vy = 0; player.alive = true; player.jumpsLeft = 2;
-    updateHUD(); applyTouchLayout();
+    updateHUD(); applyTouchLayout(); updateGearButtonState();
 
     audio.startStageBGM(idx, ex, (bar, beat) => {
       if (gameState.scene !== 'STAGE' || !player.alive || stageState.cleared || gameState.paused) return;
@@ -1149,6 +1155,7 @@
           else { saveData.cleared[stageIdx] = true; if (stageIdx === 4) saveData.extraUnlocked = true; }
           writeSave();
         }
+        updateGearButtonState();
       }
     }
 
@@ -1370,16 +1377,22 @@
     audio.stopAll(); gameState.scene = 'TITLE'; gameState.paused = false; isExtraMode = false; hubAnim.active = false;
     document.getElementById('title-screen').classList.remove('hidden'); document.getElementById('title-screen').classList.add('active');
     document.getElementById('btn-continue').disabled = !saveData;
-    updateHUD(); applyTouchLayout();
+    updateHUD(); applyTouchLayout(); updateGearButtonState();
   }
   function hideTitleScreen() {
     document.getElementById('title-screen').classList.add('hidden'); document.getElementById('title-screen').classList.remove('active');
   }
 
+  document.getElementById('btn-character').addEventListener('click', () => {
+    document.getElementById('char-modal').classList.remove('hidden');
+  });
+  document.getElementById('btn-close-char').addEventListener('click', () => {
+    document.getElementById('char-modal').classList.add('hidden');
+  });
+
   document.querySelectorAll('.char-btn').forEach(btn => {
     btn.addEventListener('click', () => { settings.charIdx = Number(btn.dataset.char); writeSettings(); });
   });
-  document.getElementById('opt-char').addEventListener('change', e => { settings.charIdx = Number(e.target.value); writeSettings(); });
 
   document.getElementById('btn-start').addEventListener('click', () => {
     audio.init();
@@ -1394,8 +1407,8 @@
   document.getElementById('btn-continue').addEventListener('click', () => { audio.init(); if (saveData) { hideTitleScreen(); enterHub(); } });
 
   function openSettingsModal() {
+    if (!canOpenSettings()) return;
     gameState.paused = true;
-    document.getElementById('opt-char').value = String(settings.charIdx);
     document.getElementById('opt-touch-visible').value = settings.touchVisible;
     document.getElementById('opt-btn-side').value = settings.btnSide;
     document.getElementById('opt-btn-vpos').value = settings.btnVpos;
@@ -1404,6 +1417,7 @@
     document.getElementById('dev-god').checked = devState.godMode;
     document.getElementById('dev-tas').checked = devState.tasMode;
     document.getElementById('dev-unlock-chains').checked = devState.unlockChains;
+    document.getElementById('btn-to-hub').classList.toggle('hidden', gameState.scene !== 'STAGE');
     document.getElementById('settings-modal').classList.remove('hidden');
   }
 
@@ -1435,16 +1449,21 @@
   document.getElementById('dev-tas').addEventListener('change', e => { devState.tasMode = e.target.checked; updateHUD(); });
   document.getElementById('dev-unlock-chains').addEventListener('change', e => { devState.unlockChains = e.target.checked; if (gameState.scene === 'HUB') enterHub(); });
 
-  document.getElementById('dev-warp-hub').addEventListener('click', () => { if (!saveData) createNewSave(); hideTitleScreen(); document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; enterHub(); });
-  document.getElementById('dev-warp-s1').addEventListener('click', () => { if (!saveData) createNewSave(); hideTitleScreen(); document.getElementById('settings-modal').classList.add('hidden'); gameState.paused = false; enterStage(0, isExtraMode); });
-  document.getElementById('dev-toggle-ex').addEventListener('click', () => { isExtraMode = !isExtraMode; if (gameState.scene === 'HUB') enterHub(); updateHUD(); });
   document.getElementById('dev-reset-save').addEventListener('click', () => { localStorage.removeItem(SAVE_KEY); saveData = null; document.getElementById('btn-continue').disabled = true; alert('セーブデータを削除しました。'); });
+  document.getElementById('btn-to-hub').addEventListener('click', () => {
+    if (!saveData) createNewSave();
+    hideTitleScreen();
+    document.getElementById('settings-modal').classList.add('hidden');
+    gameState.paused = false;
+    enterHub();
+  });
   document.getElementById('btn-to-title').addEventListener('click', () => { document.getElementById('settings-modal').classList.add('hidden'); showTitleScreen(); });
 
   loadStorage();
   document.getElementById('btn-continue').disabled = !saveData;
   syncCharUI();
   applyTouchLayout();
+  updateGearButtonState();
   requestAnimationFrame(render);
 })();
 </script>
