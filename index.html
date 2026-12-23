@@ -96,7 +96,7 @@
       <button class="btn" id="btn-continue" disabled>CONTINUE</button>
       <button class="btn" id="btn-character">CHARACTER</button>
     </div>
-    <div class="ver-label">Ver1.04</div>
+    <div class="ver-label">Ver1.05</div>
   </div>
 
   <div id="char-modal" class="modal-backdrop hidden">
@@ -575,15 +575,15 @@
       { x: 515, y: 345, w: 250, h: 22, type: 'mtn_plat', state: 'solid' }
     ];
 
-    const all4 = saveData && saveData.cleared.slice(0, 4).every(Boolean);
     const list = isExtraMode ? (saveData ? saveData.clearedEx : [0,0,0,0,0]) : (saveData ? saveData.cleared : [0,0,0,0,0]);
+    const all4 = list.slice(0, 4).every(Boolean);
 
     warps = [
       { id: 0, x: 185, y: 582, r: 34, locked: false, cleared: !!list[0], kind: isExtraMode ? 'extra' : 'active' },
       { id: 1, x: 475, y: 582, r: 34, locked: false, cleared: !!list[1], kind: isExtraMode ? 'extra' : 'active' },
       { id: 2, x: 805, y: 582, r: 34, locked: false, cleared: !!list[2], kind: isExtraMode ? 'extra' : 'active' },
       { id: 3, x: 1095, y: 582, r: 34, locked: false, cleared: !!list[3], kind: isExtraMode ? 'extra' : 'active' },
-      { id: 4, x: 640, y: 292, r: 38, locked: !devState.unlockChains && !isExtraMode && !all4, cleared: !!list[4], kind: 'final' }
+      { id: 4, x: 640, y: 292, r: 38, locked: !devState.unlockChains && !all4, cleared: !!list[4], kind: 'final' }
     ];
 
     if (exUnlocked && (hubAnim.bridgeProgress >= 0.85 || !hubAnim.active)) {
@@ -785,14 +785,14 @@
       spawnParticles(bx, by, '#c084fc', 24, 7);
     }
 
-    // ⑤ 21.5〜30s: 左上と右下から乱射（全体倍率 1.5倍を適用・毎回ずらす）
+    // ⑤ 21.5〜30s: 左上と「左と同じ高さの右上」から乱射（全体倍率 1.5倍・毎回ずらす）
     if (t >= 21.5 && t < 30) {
       s1Plan.sideTimer--;
       if (s1Plan.sideTimer <= 0) {
         s1Plan.sideRotOffset = (s1Plan.sideRotOffset + 0.43 + Math.random() * 0.35) % (Math.PI * 2);
         const origins = [
           { x: 72, y: 95, baseDir: 0.65, color: '#34d399' },
-          { x: W - 72, y: 585, baseDir: -Math.PI + 0.65, color: '#fb7185' }
+          { x: W - 72, y: 95, baseDir: Math.PI - 0.65, color: '#fb7185' }
         ];
         origins.forEach((o, sideIdx) => {
           for (let k = 0; k < 5; k++) {
@@ -1213,7 +1213,39 @@
     }
   }
 
-  function drawSpriteWarp(x, y, r, time, frames, locked, cleared) {
+  function drawChainsLock(r) {
+    ctx.save();
+    const drawChainLine = (x1, y1, x2, y2) => {
+      const dist = Math.hypot(x2 - x1, y2 - y1);
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      ctx.save();
+      ctx.translate(x1, y1);
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dist, 0); ctx.stroke();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([9, 5]);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dist, 0); ctx.stroke();
+      ctx.restore();
+    };
+    drawChainLine(-r * 1.05, -r * 0.72, r * 1.05, r * 0.72);
+    drawChainLine(-r * 1.05, r * 0.72, r * 1.05, -r * 0.72);
+    // 中央の錠前
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, -10, 9, Math.PI, 0); ctx.stroke();
+    ctx.fillRect(-11, -9, 22, 18);
+    ctx.strokeRect(-11, -9, 22, 18);
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(0, -1, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-1.5, 0, 3, 5);
+    ctx.restore();
+  }
+
+  function drawSpriteWarp(x, y, r, time, frames, locked, cleared, useChainLock = false) {
     ctx.save(); ctx.translate(x, y);
     if (cleared) ctx.globalAlpha = 0.32;
     const sprite = frames[Math.floor(time * 9) % frames.length];
@@ -1221,22 +1253,39 @@
     const size = r * 2.15;
     ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
     if (locked) {
-      ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(-r*0.85,-r*0.85); ctx.lineTo(r*0.85,r*0.85); ctx.moveTo(r*0.85,-r*0.85); ctx.lineTo(-r*0.85,r*0.85); ctx.stroke();
+      if (useChainLock) {
+        drawChainsLock(r);
+      } else {
+        ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-r*0.85,-r*0.85); ctx.lineTo(r*0.85,r*0.85); ctx.moveTo(r*0.85,-r*0.85); ctx.lineTo(-r*0.85,r*0.85); ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
   function drawHub(time) {
     const sky = ctx.createLinearGradient(0, 0, 0, 630);
-    if (isExtraMode) { sky.addColorStop(0, '#2b040a'); sky.addColorStop(0.55, '#7f1d1d'); sky.addColorStop(1, '#1c0404'); }
-    else { sky.addColorStop(0, '#141e30'); sky.addColorStop(0.55, '#3b4d7a'); sky.addColorStop(1, '#8d99ae'); }
+    if (isExtraMode) {
+      sky.addColorStop(0, '#2b040a'); sky.addColorStop(0.55, '#7f1d1d'); sky.addColorStop(1, '#1c0404');
+    } else {
+      sky.addColorStop(0, '#56ccf2'); sky.addColorStop(0.58, '#bde0fe'); sky.addColorStop(1, '#e2f1ff');
+    }
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = isExtraMode ? '#450a0a' : '#25324b';
+    // 明るい遠景の山・雲（通常時）
+    ctx.fillStyle = isExtraMode ? '#450a0a' : '#74a9cf';
     ctx.beginPath();
     ctx.moveTo(0,630); ctx.lineTo(220,270); ctx.lineTo(470,630); ctx.lineTo(640,180); ctx.lineTo(840,630); ctx.lineTo(1080,250); ctx.lineTo(W,630);
     ctx.fill();
+
+    if (!isExtraMode) {
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      [0, 1, 2].forEach(i => {
+        const cx = ((time * 18 + i * 420) % (W + 220)) - 110;
+        const cy = 95 + i * 42;
+        ctx.beginPath(); ctx.ellipse(cx, cy, 68, 20, 0, 0, Math.PI * 2); ctx.fill();
+      });
+    }
 
     drawPlatforms();
 
@@ -1254,7 +1303,7 @@
 
     for (const w of warps) {
       const frames = w.locked ? warpSprites.locked : (warpSprites[w.kind] || warpSprites.active);
-      drawSpriteWarp(w.x, w.y, w.r, time, frames, w.locked, w.cleared);
+      drawSpriteWarp(w.x, w.y, w.r, time, frames, w.locked, w.cleared, w.id === 4);
     }
     if (player.alive) drawChar(player.x, player.y, settings.charIdx, player.facing, player.animFrame, false);
 
@@ -1269,13 +1318,48 @@
     }
   }
 
-  function drawStage(time) {
-    const pal = [['#4ea8de', '#caf0f8'], ['#bae6fd', '#f8fafc'], ['#0369a1', '#082f49'], ['#1e1b4b', '#090d16'], ['#18181b', '#311042']][stageIdx];
+  function drawStageBackdrop(time) {
+    const pal = [['#2b6cb0', '#1a365d'], ['#3b6998', '#1f3a52'], ['#0c4a6e', '#082f49'], ['#1e1b4b', '#090d16'], ['#18181b', '#271235']][stageIdx];
     const sky = ctx.createLinearGradient(0, 0, 0, 640);
-    sky.addColorStop(0, isExtraMode ? '#3f0710' : pal[0]); sky.addColorStop(1, isExtraMode ? '#0a0103' : pal[1]);
+    sky.addColorStop(0, isExtraMode ? '#3f0710' : pal[0]);
+    sky.addColorStop(1, isExtraMode ? '#0a0103' : pal[1]);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-    if (stageState.beatFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${stageState.beatFlash * 0.25})`; ctx.fillRect(0, 0, W, H); }
+    // 弾幕の視認性を保つため、控えめなレイヤー装飾のみ描画
+    ctx.save();
+    if (stageIdx === 0) {
+      ctx.fillStyle = 'rgba(134, 239, 172, 0.08)';
+      ctx.beginPath(); ctx.moveTo(0,640); ctx.lineTo(280,430); ctx.lineTo(640,510); ctx.lineTo(1020,410); ctx.lineTo(W,640); ctx.fill();
+    } else if (stageIdx === 1) {
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+      for (let i = 0; i < 16; i++) {
+        const sx = (i * 97 + time * 14) % W;
+        const sy = (i * 67 + time * 42) % 620;
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+    } else if (stageIdx === 2) {
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.10)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        const r = 70 + ((time * 36 + i * 95) % 340);
+        ctx.beginPath(); ctx.arc(640, 340, r, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (stageIdx === 3) {
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.09)'; ctx.lineWidth = 1;
+      for (let x = 0; x <= W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 640); ctx.stroke(); }
+      for (let y = 0; y <= 640; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      for (let x = 40; x < W - 40; x += 52) {
+        ctx.fillRect(x, 540, 44, 100);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawStage(time) {
+    drawStageBackdrop(time);
+
+    if (stageState.beatFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${stageState.beatFlash * 0.18})`; ctx.fillRect(0, 0, W, H); }
 
     for (const g of guides) {
       ctx.fillStyle = 'rgba(250,204,21,0.16)'; ctx.fillRect(g.x, g.y, g.w, g.h);
