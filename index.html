@@ -96,7 +96,7 @@
       <button class="btn" id="btn-continue" disabled>CONTINUE</button>
       <button class="btn" id="btn-character">CHARACTER</button>
     </div>
-    <div class="ver-label">Ver1.11</div>
+    <div class="ver-label">Ver1.12</div>
   </div>
 
   <div id="char-modal" class="modal-backdrop hidden">
@@ -230,8 +230,6 @@
   const SETTINGS_KEY = 'iwbt_survivor_prod_settings_v1';
   const DEV_PASS = '060612';
   const W = 1280, H = 720;
-
-  // 弾幕の全体サイズ倍率
   const BULLET_SIZE_SCALE = 1.5;
 
   const CHAR_SPECS = [
@@ -344,6 +342,10 @@
       [{ f: 392, t: 0, d: 0.22 }, { f: 370, t: 230, d: 0.22 }, { f: 349.2, t: 460, d: 0.22 }, { f: 329.6, t: 690, d: 0.55 }, { f: 261.6, t: 1050, d: 0.85 }]
         .forEach(n => this.goTimers.push(setTimeout(() => this.tone(n.f, 'triangle', n.d, 0.16, n.f * 0.96), n.t)));
     }
+    playShutter() {
+      this.tone(1980, 'sawtooth', 0.08, 0.16, 620);
+      setTimeout(() => this.tone(120, 'square', 0.12, 0.12, 48), 40);
+    }
     stopAll() {
       if (this.timer) { clearInterval(this.timer); this.timer = null; }
       this.goTimers.forEach(id => clearTimeout(id));
@@ -371,7 +373,6 @@
       const spec = STAGE_SPECS[stageIdx];
       const bpm = extra ? spec.bpmE : spec.bpmN;
 
-      // STAGE 1: MEADOW
       if (stageIdx === 0) {
         const stepMs = (60 / bpm / 4) * 1000;
         const sc = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
@@ -389,135 +390,99 @@
           if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
           this.step++;
         };
-        tick();
-        this.timer = setInterval(tick, stepMs);
-        return;
+        tick(); this.timer = setInterval(tick, stepMs); return;
       }
 
-      // STAGE 2: SNOW
       if (stageIdx === 1) {
         const stepMs = (60 / bpm / 3) * 1000;
-        const chords = [
-          [293.66, 440.00, 554.37, 659.25],
-          [246.94, 369.99, 493.88, 659.25],
-          [220.00, 329.63, 440.00, 554.37],
-          [196.00, 293.66, 392.00, 587.33]
-        ];
-        const arpOrder = [0, 1, 2, 3, 2, 1, 0, 2, 3, 2, 1, 3];
+        const chords = [[293.66,440,554.37,659.25],[246.94,369.99,493.88,659.25],[220,329.63,440,554.37],[196,293.66,392,587.33]];
+        const arpOrder = [0,1,2,3,2,1,0,2,3,2,1,3];
         const tick = () => {
           const s = this.step, bar = Math.floor(s / 12), idx = s % 12, beat = Math.floor(idx / 3);
           const ch = chords[bar % chords.length];
           if (settings.sound === 'on') {
             const climax = gameState.scene === 'STAGE' && stageState.timer <= Math.min(16, stageState.duration * 0.24);
             if (idx === 0) this.tone(ch[0] * 0.25, 'triangle', 0.55, extra ? 0.13 : 0.1);
-            if (idx === 6 && extra) this.tone(ch[0] * 0.5, 'sine', 0.25, 0.08);
             const note = ch[arpOrder[idx]] * (climax && idx % 3 === 0 ? 1.5 : 1);
             this.tone(note, 'sine', 0.24, extra ? 0.085 : 0.095);
-            if (extra && (idx === 3 || idx === 9)) this.tone(note * 2, 'triangle', 0.12, 0.055);
           }
           if (idx % 3 === 0 && onBeat) onBeat(bar, beat);
           this.step++;
         };
-        tick();
-        this.timer = setInterval(tick, stepMs);
-        return;
+        tick(); this.timer = setInterval(tick, stepMs); return;
       }
 
-      // STAGE 3: WATER
       if (stageIdx === 2) {
         const stepMs = (60 / bpm / 4) * 1000;
         const roots = [146.83, 130.81, 110.00, 123.47];
-        const motif = [587.33, 0, 523.25, 0, 440.00, 523.25, 0, 392.00, 0, 440.00, 587.33, 0, 659.25, 0, 523.25, 440.00];
+        const motif = [587.33,0,523.25,0,440,523.25,0,392,0,440,587.33,0,659.25,0,523.25,440];
         const tick = () => {
           const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
           const r = roots[bar % roots.length];
           if (settings.sound === 'on') {
             if (idx === 0 || idx === 10) this.tone(r * 0.5, 'sine', 0.35, 0.15, r * 0.35);
-            if (idx % 4 === 2) this.tone(r * 1.5, 'triangle', 0.18, extra ? 0.11 : 0.08);
             const m = motif[idx];
             if (m) this.tone(m * (extra ? 1.06 : 1), 'triangle', 0.26, 0.085);
-            const echo = motif[(idx + 11) % 16];
-            if (echo && idx % 2 === 1) this.tone(echo * 1.5, 'sine', 0.16, extra ? 0.07 : 0.045);
           }
           if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
           this.step++;
         };
-        tick();
-        this.timer = setInterval(tick, stepMs);
-        return;
+        tick(); this.timer = setInterval(tick, stepMs); return;
       }
 
-      // STAGE 4: RETRO
       if (stageIdx === 3) {
         const stepMs = (60 / bpm / 4) * 1000;
         const prog = [
-          [220.00, 261.63, 329.63, 392.00, 440.00, 523.25, 440.00, 329.63],
-          [174.61, 220.00, 261.63, 349.23, 440.00, 392.00, 349.23, 261.63],
-          [196.00, 246.94, 293.66, 392.00, 493.88, 440.00, 392.00, 293.66],
-          [164.81, 246.94, 329.63, 392.00, 493.88, 587.33, 493.88, 392.00]
+          [220,261.63,329.63,392,440,523.25,440,329.63],
+          [174.61,220,261.63,349.23,440,392,349.23,261.63],
+          [196,246.94,293.66,392,493.88,440,392,293.66],
+          [164.81,246.94,329.63,392,493.88,587.33,493.88,392]
         ];
         const tick = () => {
           const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
           const sc = prog[bar % prog.length];
           if (settings.sound === 'on') {
-            const bassBase = sc[0] * 0.5;
-            this.tone(idx % 2 === 0 ? bassBase : bassBase * 2, 'triangle', 0.09, extra ? 0.13 : 0.11);
-            const lead = sc[(idx * 3 + (bar % 2)) % sc.length] * (extra && idx >= 12 ? 1.5 : 1);
-            this.tone(lead, 'square', 0.09, extra ? 0.075 : 0.065);
-            if (idx % 2 === 1) this.tone(1760 + (idx % 4) * 320, 'square', 0.035, extra ? 0.045 : 0.03);
+            this.tone(idx % 2 === 0 ? sc[0] * 0.5 : sc[0], 'triangle', 0.09, extra ? 0.13 : 0.11);
+            this.tone(sc[(idx * 3 + (bar % 2)) % sc.length] * (extra && idx >= 12 ? 1.5 : 1), 'square', 0.09, extra ? 0.075 : 0.065);
           }
           if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
           this.step++;
         };
-        tick();
-        this.timer = setInterval(tick, stepMs);
-        return;
+        tick(); this.timer = setInterval(tick, stepMs); return;
       }
 
-      // STAGE 5: CASTLE (最終決戦ボスバトル：重低音ツーバス＋刻みリフ＋緊迫リード)
       const stepMs = (60 / bpm / 4) * 1000;
       const bossBars = [
-        { root: 110.00, riff: [220.00, 220.00, 261.63, 220.00, 329.63, 220.00, 311.13, 293.66], lead: [659.25, 0, 622.25, 659.25, 783.99, 0, 659.25, 587.33] }, // Am
-        { root: 87.31,  riff: [174.61, 174.61, 220.00, 174.61, 261.63, 174.61, 293.66, 261.63], lead: [698.46, 0, 659.25, 587.33, 523.25, 0, 587.33, 659.25] }, // F
-        { root: 98.00,  riff: [196.00, 196.00, 246.94, 196.00, 293.66, 196.00, 329.63, 293.66], lead: [783.99, 0, 739.99, 783.99, 880.00, 0, 783.99, 659.25] }, // G
-        { root: 82.41,  riff: [164.81, 164.81, 207.65, 246.94, 329.63, 246.94, 207.65, 164.81], lead: [830.61, 783.99, 659.25, 587.33, 659.25, 0, 987.77, 0] } // E7 (緊迫の解決前)
+        { root: 110.00, riff: [220,220,261.63,220,329.63,220,311.13,293.66], lead: [659.25,0,622.25,659.25,783.99,0,659.25,587.33] },
+        { root: 87.31,  riff: [174.61,174.61,220,174.61,261.63,174.61,293.66,261.63], lead: [698.46,0,659.25,587.33,523.25,0,587.33,659.25] },
+        { root: 98.00,  riff: [196,196,246.94,196,293.66,196,329.63,293.66], lead: [783.99,0,739.99,783.99,880,0,783.99,659.25] },
+        { root: 82.41,  riff: [164.81,164.81,207.65,246.94,329.63,246.94,207.65,164.81], lead: [830.61,783.99,659.25,587.33,659.25,0,987.77,0] }
       ];
       const tick = () => {
         const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
         const climax = gameState.scene === 'STAGE' && stageState.timer <= Math.min(20, stageState.duration * 0.25);
-        const shift = climax ? 1.12246 : 1; // 終盤は全音転調して一気に盛り上げる
+        const shift = climax ? 1.12246 : 1;
         const bData = bossBars[bar % bossBars.length];
-
         if (settings.sound === 'on') {
-          // 1. 重低音バスドラム＆スネアアクセント
           if (idx % 4 === 0 || (extra && idx % 2 === 0) || (climax && idx % 2 === 0)) {
             this.tone(extra ? 115 : 98, 'sine', 0.085, extra ? 0.19 : 0.16, 34);
           }
-          if (idx === 4 || idx === 12) {
-            this.tone(240, 'triangle', 0.09, 0.11, 75);
-          }
-
-          // 2. 16分刻みの重厚リフ＆サブベース
+          if (idx === 4 || idx === 12) this.tone(240, 'triangle', 0.09, 0.11, 75);
           const rNote = bData.riff[idx % 8] * shift;
           this.tone(bData.root * 0.5 * shift, 'sawtooth', 0.11, extra ? 0.12 : 0.1);
           this.tone(rNote, 'sawtooth', 0.085, idx % 2 === 0 ? 0.085 : 0.055);
-
-          // 3. ボス戦の鋭い主旋律（偶数ステップ中心＋オクターブ重ね）
           if (idx % 2 === 0) {
             const lNote = bData.lead[idx >> 1];
             if (lNote) {
               this.tone(lNote * shift, 'square', 0.19, extra ? 0.085 : 0.075);
-              if (climax || extra) {
-                this.tone(lNote * 1.5 * shift, 'triangle', 0.15, 0.045);
-              }
+              if (climax || extra) this.tone(lNote * 1.5 * shift, 'triangle', 0.15, 0.045);
             }
           }
         }
         if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
         this.step++;
       };
-      tick();
-      this.timer = setInterval(tick, stepMs);
+      tick(); this.timer = setInterval(tick, stepMs);
     }
   }
   const audio = new SoundEngine();
@@ -612,6 +577,8 @@
     bossPulse: 0, beatFlash: 0,
     waterState: 'normal', waterTimer: 0,
     floorDestroyed: false,
+    blackoutTimer: 0,
+    zoomActive: false,
     returnWarp: { x: W / 2, y: H / 2, r: 42 }
   };
 
@@ -625,36 +592,75 @@
     gear.classList.toggle('locked', !canOpenSettings());
   }
 
-  const s1Plan = {
-    scatterTimer: 0,
-    dropTimer: 0,
-    dropRotOffset: 0,
-    aimQueue: [],
-    aimNextWaveAt: 16.0,
+  // STAGE 5 タイムライン状態管理
+  const s5Plan = {
+    cageSpawned: false,
+    cageEvacuated: false,
+    cageDriftTimer: 0,
+    cageDriftDone: false,
+    topRightTimer: 0,
+    topRightDone: false,
+    aim3ShotsLeft: 0,
+    aim3NextAt: 0,
+    reflectTimer: 0,
+    reflectCount: 0,
+    reflectFrozen: false,
+    reflectEvacuated: false,
+    topFireworkTimer: 0,
+    aim12Timer: 0,
+    crossDropTimer: 0,
+    dir3Timer: 0,
+    floorBreakDone: false,
+    botFireworkTimer: 0,
     ringSpawned: false,
-    ringExpandAt: 0,
-    ringBullets: [],
-    sideTimer: 0,
-    sideRotOffset: 0,
-    finScatterTimer: 0,
-    finDropTimer: 0,
-    finRotOffset: 0
+    ringAngle: 0,
+    ringFireTimer: 0,
+    octBurstIndex: 0,
+    octBurstTimer: 0,
+    blackoutAt70Done: false,
+    loopStep: 0,
+    loopTimer: 0,
+    shapeAngle: 0,
+    shapeFireTimer: 0,
+    finalAimTimer: 0,
+    finalFireworkTimer: 0,
+    finalCornerTimer: 0,
+    blackoutEvents: new Set()
   };
 
-  function resetStage1Plan() {
-    s1Plan.scatterTimer = 0;
-    s1Plan.dropTimer = 0;
-    s1Plan.dropRotOffset = 0;
-    s1Plan.aimQueue = [];
-    s1Plan.aimNextWaveAt = 16.0;
-    s1Plan.ringSpawned = false;
-    s1Plan.ringExpandAt = 0;
-    s1Plan.ringBullets = [];
-    s1Plan.sideTimer = 0;
-    s1Plan.sideRotOffset = 0;
-    s1Plan.finScatterTimer = 0;
-    s1Plan.finDropTimer = 0;
-    s1Plan.finRotOffset = 0;
+  function resetStage5Plan() {
+    s5Plan.cageSpawned = false;
+    s5Plan.cageEvacuated = false;
+    s5Plan.cageDriftTimer = 0;
+    s5Plan.cageDriftDone = false;
+    s5Plan.topRightTimer = 0;
+    s5Plan.topRightDone = false;
+    s5Plan.aim3ShotsLeft = 0;
+    s5Plan.aim3NextAt = 0;
+    s5Plan.reflectTimer = 0;
+    s5Plan.reflectCount = 0;
+    s5Plan.reflectFrozen = false;
+    s5Plan.reflectEvacuated = false;
+    s5Plan.topFireworkTimer = 0;
+    s5Plan.aim12Timer = 0;
+    s5Plan.crossDropTimer = 0;
+    s5Plan.dir3Timer = 0;
+    s5Plan.floorBreakDone = false;
+    s5Plan.botFireworkTimer = 0;
+    s5Plan.ringSpawned = false;
+    s5Plan.ringAngle = 0;
+    s5Plan.ringFireTimer = 0;
+    s5Plan.octBurstIndex = 0;
+    s5Plan.octBurstTimer = 0;
+    s5Plan.blackoutAt70Done = false;
+    s5Plan.loopStep = 0;
+    s5Plan.loopTimer = 0;
+    s5Plan.shapeAngle = 0;
+    s5Plan.shapeFireTimer = 0;
+    s5Plan.finalAimTimer = 0;
+    s5Plan.finalFireworkTimer = 0;
+    s5Plan.finalCornerTimer = 0;
+    s5Plan.blackoutEvents.clear();
   }
 
   function addBullet(x, y, vx, vy, r, color, glow, shape = 'circle', w = r * 2, h = r * 2, wave = 0, accel = 1, extra = {}) {
@@ -678,13 +684,22 @@
   }
 
   function killPlayer() {
-    if (!player.alive || devState.godMode) return;
+    if (!player.alive || devState.godMode || stageState.blackoutTimer > 0) return;
     player.alive = false;
     audio.playDeath(); audio.playGameOverBGM();
     gameState.shakeTimer = 18; gameState.flashAlpha = 0.65;
     spawnParticles(player.x, player.y, '#ff2a4b', 40, 9);
     if (saveData) { saveData.deaths++; writeSave(); updateHUD(); }
     syncGearLockUI();
+  }
+
+  function triggerStage5Blackout(key, frames = 12) {
+    if (s5Plan.blackoutEvents.has(key)) return;
+    s5Plan.blackoutEvents.add(key);
+    bullets = [];
+    lasers = [];
+    stageState.blackoutTimer = Math.max(stageState.blackoutTimer, frames);
+    audio.playShutter();
   }
 
   function buildHubWarpsAndPlatforms(exUnlocked) {
@@ -721,6 +736,8 @@
     gameState.scene = 'HUB';
     bullets = []; lasers = []; guides = []; particles = [];
     player.swimMode = false;
+    stageState.blackoutTimer = 0;
+    stageState.zoomActive = false;
     audio.startHubBGM(isExtraMode);
 
     const exUnlocked = devState.unlockChains || (saveData && saveData.extraUnlocked);
@@ -751,8 +768,10 @@
     stageState.bossPulse = 0; stageState.beatFlash = 0;
     stageState.waterState = 'normal'; stageState.waterTimer = 0;
     stageState.floorDestroyed = false;
+    stageState.blackoutTimer = 0;
+    stageState.zoomActive = false;
     player.swimMode = false;
-    resetStage1Plan();
+    resetStage5Plan();
 
     const wall = [
       { x: 0, y: 0, w: W, h: 24, type: 'wall', state: 'solid' },
@@ -807,141 +826,264 @@
 
     audio.startStageBGM(idx, ex, (bar, beat) => {
       if (gameState.scene !== 'STAGE' || !player.alive || stageState.cleared || gameState.paused) return;
+      if (idx === 4 && stageState.blackoutTimer > 0) return;
       stageState.bossPulse = 1.0; stageState.beatFlash = 0.22;
       spawnStagePatterns(idx, ex, bar, beat);
     });
   }
 
-  function fireBossScatter(bx, by, count, speed, baseOffset, color = '#ff2a55') {
-    const step = (Math.PI * 2) / count;
-    for (let i = 0; i < count; i++) {
-      const a = baseOffset + step * i + (Math.random() - 0.5) * 0.14;
-      addBullet(bx, by, Math.cos(a) * speed, Math.sin(a) * speed, 7, color, '#fff', i % 3 === 0 ? 'diamond' : 'circle');
-    }
-  }
-
-  function fireTopSplitDrop(rotOffset, speed = 2.5, count = 1) {
-    const margin = 110;
-    for (let i = 0; i < count; i++) {
-      const x = margin + Math.random() * (W - margin * 2);
-      const off = (rotOffset + i * 0.42) % (Math.PI * 2);
-      addBullet(x, 36, (Math.random() - 0.5) * 0.5, speed, 13, '#7c3aed', '#e0f2fe', 'ring', 26, 26, 0, 1, {
-        splitAtAge: 30,
-        splitBaseAngle: off,
-        splitSpeed: 4.1
-      });
-    }
-  }
-
-  function updateStage1Normal() {
-    if (stageIdx !== 0 || isExtraMode || !player.alive || stageState.cleared) return;
-    const t = stageState.elapsed;
-    const [bx, by] = STAGE_SPECS[0].boss;
-
-    if (t >= 0 && t < 7) {
-      s1Plan.scatterTimer--;
-      if (s1Plan.scatterTimer <= 0) {
-        const off = (t * 2.37 + Math.random() * 0.9) % (Math.PI * 2);
-        fireBossScatter(bx, by, 11, 3.4, off, '#ff2a55');
-        stageState.bossPulse = 0.7;
-        s1Plan.scatterTimer = 24;
-      }
-    }
-
-    if (t >= 7 && t < 15) {
-      s1Plan.dropTimer--;
-      if (s1Plan.dropTimer <= 0) {
-        s1Plan.dropRotOffset = (s1Plan.dropRotOffset + Math.PI / 7 + (Math.random() - 0.5) * 0.25) % (Math.PI * 2);
-        const burstCount = Math.random() < 0.5 ? 2 : 1;
-        fireTopSplitDrop(s1Plan.dropRotOffset, 2.5, burstCount);
-        s1Plan.dropTimer = 23;
-      }
-    }
-
-    if (t >= 16 && t <= 18.05) {
-      if (t >= s1Plan.aimNextWaveAt && s1Plan.aimQueue.length === 0) {
-        const baseAngle = Math.atan2(player.y - by, player.x - bx) + (Math.random() - 0.5) * 0.08;
-        const speed = 7.4;
-        for (let k = 0; k < 10; k++) {
-          s1Plan.aimQueue.push({ fireAt: t + k * 0.025, angle: baseAngle, speed });
-        }
-        s1Plan.aimNextWaveAt = t + 0.30;
-      }
-      while (s1Plan.aimQueue.length && s1Plan.aimQueue[0].fireAt <= t) {
-        const item = s1Plan.aimQueue.shift();
-        addBullet(bx, by, Math.cos(item.angle) * item.speed, Math.sin(item.angle) * item.speed, 6.5, '#f59e0b', '#fff', 'needle');
-      }
-    }
-
-    if (!s1Plan.ringSpawned && t >= 19) {
-      s1Plan.ringSpawned = true;
-      s1Plan.ringExpandAt = t + 0.5;
-      const count = 28, radius = 56, startOff = Math.random() * Math.PI * 2;
-      const r = 7.5 * BULLET_SIZE_SCALE;
-      for (let i = 0; i < count; i++) {
-        const ang = startOff + (Math.PI * 2 / count) * i;
-        const b = {
-          x: bx + Math.cos(ang) * radius, y: by + Math.sin(ang) * radius,
-          vx: 0, vy: 0, r, color: '#9333ea', glow: '#fff', shape: 'circle',
-          w: r * 2, h: r * 2, wave: 0, accel: 1, age: 0, rot: ang,
-          holdUntilExpand: true, expandAngle: ang, expandSpeed: 5.2
-        };
-        bullets.push(b);
-        s1Plan.ringBullets.push(b);
-      }
-      stageState.bossPulse = 1.0;
-      gameState.shakeTimer = 10;
-    }
-    if (s1Plan.ringExpandAt > 0 && t >= s1Plan.ringExpandAt) {
-      s1Plan.ringExpandAt = 0;
-      for (const b of s1Plan.ringBullets) {
-        if (!b.holdUntilExpand) continue;
-        b.holdUntilExpand = false;
-        b.vx = Math.cos(b.expandAngle) * b.expandSpeed;
-        b.vy = Math.sin(b.expandAngle) * b.expandSpeed;
-      }
-      s1Plan.ringBullets = [];
-      spawnParticles(bx, by, '#9333ea', 24, 7);
-    }
-
-    if (t >= 21.5 && t < 30) {
-      s1Plan.sideTimer--;
-      if (s1Plan.sideTimer <= 0) {
-        s1Plan.sideRotOffset = (s1Plan.sideRotOffset + 0.43 + Math.random() * 0.35) % (Math.PI * 2);
-        const origins = [
-          { x: 72, y: 95, baseDir: 0.65, color: '#e11d48' },
-          { x: W - 72, y: 95, baseDir: Math.PI - 0.65, color: '#ea580c' }
-        ];
-        origins.forEach((o, sideIdx) => {
-          for (let k = 0; k < 5; k++) {
-            const a = o.baseDir + (k - 2) * 0.24 + Math.sin(s1Plan.sideRotOffset + sideIdx) * 0.35;
-            const sp = 3.2 + (k % 2) * 0.65;
-            addBullet(o.x, o.y, Math.cos(a) * sp, Math.sin(a) * sp, 7, o.color, '#fff', 'diamond');
-          }
+  function spawnStage5Cage() {
+    const cx = 260, cy = 620;
+    // 大ジャンプ1回でぎり当たらない高さ（上空約118px・横幅余裕）を空けて灰色弾幕で囲む
+    for (let x = 44; x <= W - 44; x += 26) {
+      for (let y = 44; y <= H - 44; y += 26) {
+        const inSafeX = Math.abs(x - cx) < 62;
+        const inSafeY = y > cy - 118;
+        if (inSafeX && inSafeY) continue;
+        // 画面全体を埋め尽くさず、外周〜中段の壁を厚く作る
+        const nearEdge = x < 140 || x > W - 140 || y < 140 || (y > 460 && Math.abs(x - cx) > 95);
+        if (!nearEdge && (x + y) % 52 !== 0) continue;
+        addBullet(x, y, 0, 0, 8, '#9ca3af', '#e5e7eb', 'circle', 16, 16, 0, 1, {
+          isCage: true,
+          cageMode: 'hold',
+          driftAngle: Math.atan2(y - cy, x - cx)
         });
-        s1Plan.sideTimer = 25;
+      }
+    }
+  }
+
+  function spawnFirework(x, y, count, speed, color) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 / count) * i;
+      addBullet(x, y, Math.cos(a) * speed, Math.sin(a) * speed, 6.5, color, '#fff', 'diamond');
+    }
+  }
+
+  function spawnOctBurstAt(x, y, color) {
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 / 6) * i + Math.random() * 0.25;
+      addBullet(x, y, Math.cos(a) * 4.4, Math.sin(a) * 4.4, 6, color, '#fff', 'circle');
+    }
+  }
+
+  function updateStage5Timeline() {
+    if (stageIdx !== 4 || !player.alive || stageState.cleared) return;
+    const t = stageState.elapsed;
+    const [bx, by] = STAGE_SPECS[4].boss;
+    const spdScale = isExtraMode ? 1.18 : 1.0;
+
+    // 0.1s〜 開幕閉じ込め弾幕
+    if (!s5Plan.cageSpawned && t >= 0.1) {
+      s5Plan.cageSpawned = true;
+      spawnStage5Cage();
+    }
+
+    // 1.0s〜8.0s 右上からの乱射
+    if (t >= 1.0 && t <= 8.0) {
+      s5Plan.topRightTimer--;
+      if (s5Plan.topRightTimer <= 0) {
+        const a = Math.PI * (0.62 + Math.random() * 0.52);
+        const sp = (3.6 + Math.random() * 2.4) * spdScale;
+        addBullet(W - 65, 55, Math.cos(a) * sp, Math.sin(a) * sp, 7, '#f43f5e', '#fff', 'diamond');
+        s5Plan.topRightTimer = isExtraMode ? 5 : 7;
       }
     }
 
-    if (t >= 30) {
-      s1Plan.finScatterTimer--;
-      if (s1Plan.finScatterTimer <= 0) {
-        s1Plan.finRotOffset = (s1Plan.finRotOffset + 0.52 + Math.random() * 0.4) % (Math.PI * 2);
-        fireBossScatter(bx, by, 10, 3.6, s1Plan.finRotOffset, '#ff2a55');
-        s1Plan.finScatterTimer = 26;
+    // 乱射弾が画面外に消えた直後：閉じ込め弾幕が自機の真反対へ高速移動して消滅
+    const hasTopRightBullets = bullets.some(b => b.color === '#f43f5e' && !b.isCage);
+    if (t > 2.2 && !s5Plan.cageEvacuated && !hasTopRightBullets) {
+      s5Plan.cageEvacuated = true;
+      const oppAngle = Math.atan2(-(player.y - H / 2), -(player.x - W / 2));
+      for (const b of bullets) {
+        if (!b.isCage) continue;
+        b.cageMode = 'evacuate';
+        b.vx = Math.cos(oppAngle) * 18;
+        b.vy = Math.sin(oppAngle) * 18;
       }
-      s1Plan.finDropTimer--;
-      if (s1Plan.finDropTimer <= 0) {
-        s1Plan.dropRotOffset = (s1Plan.dropRotOffset + Math.PI / 5) % (Math.PI * 2);
-        fireTopSplitDrop(s1Plan.dropRotOffset, 2.7, Math.random() < 0.5 ? 2 : 1);
-        s1Plan.finDropTimer = 26;
+      // 同時に自機 x/y 軸狙い弾幕（0.5s 間隔で 3 回）
+      s5Plan.aim3ShotsLeft = 3;
+      s5Plan.aim3NextAt = t;
+    }
+
+    if (s5Plan.aim3ShotsLeft > 0 && t >= s5Plan.aim3NextAt) {
+      s5Plan.aim3ShotsLeft--;
+      s5Plan.aim3NextAt = t + 0.5;
+      const ax = Math.sign(player.x - bx) || -1;
+      const ay = Math.sign(player.y - by) || -1;
+      addBullet(bx - 120, by, ax * 6.4 * spdScale, 0, 7, '#fbbf24', '#fff', 'needle');
+      addBullet(bx - 120, by, 0, ay * 6.4 * spdScale, 7, '#38bdf8', '#fff', 'needle');
+    }
+
+    // +1.0s 後：残り弾幕が色々な方向へゆっくり進んで消滅＆反射弾（0.3s 間隔で 6s）
+    if (s5Plan.cageEvacuated && !s5Plan.cageDriftDone && t >= 9.0) {
+      s5Plan.cageDriftDone = true;
+      for (const b of bullets) {
+        if (b.isCage) {
+          b.cageMode = 'drift';
+          b.vx = Math.cos(b.driftAngle) * 1.1;
+          b.vy = Math.sin(b.driftAngle) * 1.1;
+        }
+      }
+      s5Plan.reflectTimer = 0;
+      s5Plan.reflectCount = 0;
+    }
+
+    if (t >= 9.0 && t < 15.5) {
+      s5Plan.reflectTimer--;
+      if (s5Plan.reflectTimer <= 0 && s5Plan.reflectCount < 20) {
+        s5Plan.reflectCount++;
+        s5Plan.reflectTimer = 18; // 0.3s
+        const ang = Math.PI + (Math.random() - 0.5) * 1.3;
+        addBullet(bx - 125, by, Math.cos(ang) * 4.8 * spdScale, Math.sin(ang) * 4.8 * spdScale, 7, '#22d3ee', '#fff', 'circle', 14, 14, 0, 1, {
+          reflectLeft: 3,
+          freezeAtAge: 360
+        });
+      }
+    }
+
+    // 〜27s 上からの花火弾幕
+    if (t >= 11.0 && t <= 27.0) {
+      s5Plan.topFireworkTimer--;
+      if (s5Plan.topFireworkTimer <= 0) {
+        const fx = 160 + Math.random() * (W - 360);
+        addBullet(fx, 40, 0, 3.2, 10, '#c084fc', '#fff', 'ring', 20, 20, 0, 1, {
+          splitAtAge: 42,
+          splitBaseAngle: Math.random() * 0.5,
+          splitSpeed: 3.8 * spdScale
+        });
+        s5Plan.topFireworkTimer = 78;
+      }
+    }
+
+    // 〜41s 自機狙い（1.2s 間隔）＆ x 軸上から降って y 到達で 4 方向拡散
+    if (t >= 27.5 && t <= 41.0) {
+      s5Plan.aim12Timer--;
+      if (s5Plan.aim12Timer <= 0) {
+        const a = Math.atan2(player.y - by, player.x - bx);
+        addBullet(bx - 120, by, Math.cos(a) * 5.6 * spdScale, Math.sin(a) * 5.6 * spdScale, 7, '#f59e0b', '#fff', 'needle');
+        s5Plan.aim12Timer = 72; // 1.2s
+      }
+      s5Plan.crossDropTimer--;
+      if (s5Plan.crossDropTimer <= 0) {
+        addBullet(player.x, 36, 0, 4.4 * spdScale, 7, '#ec4899', '#fff', 'diamond', 14, 14, 0, 1, {
+          crossTargetY: player.y
+        });
+        s5Plan.crossDropTimer = 55;
+      }
+    }
+
+    // 42s〜47s 3方向から弾幕
+    if (t >= 42.0 && t <= 47.0) {
+      s5Plan.dir3Timer--;
+      if (s5Plan.dir3Timer <= 0) {
+        for (let x = 120; x < W - 120; x += 150) addBullet(x, 36, 0, 4.2 * spdScale, 6.5, '#f43f5e', '#fff', 'circle');
+        for (let y = 110; y < 600; y += 130) {
+          addBullet(38, y, 4.4 * spdScale, 0, 6.5, '#38bdf8', '#fff', 'circle');
+          addBullet(W - 38, y, -4.4 * spdScale, 0, 6.5, '#fbbf24', '#fff', 'circle');
+        }
+        s5Plan.dir3Timer = 38;
+      }
+    }
+
+    // 49s〜 当たり判定なし演出＆床抜け（空中床は維持）
+    if (!s5Plan.floorBreakDone && t >= 49.0) {
+      s5Plan.floorBreakDone = true;
+      stageState.zoomActive = true;
+      stageState.floorDestroyed = true;
+      platforms.forEach(p => { if (p.isGround) p.state = 'broken'; });
+      gameState.shakeTimer = 28;
+      spawnParticles(W / 2, 645, '#ef4444', 55, 11);
+      guides.push({ x: 220, y: 210, w: 560, h: 110, txt: 'FLOOR COLLAPSED! STAY ON PLATFORMS!', age: 0, life: 150 });
+    }
+    if (t >= 53.0) stageState.zoomActive = false;
+
+    // 54s〜62s 下から花火弾幕
+    if (t >= 54.0 && t <= 62.0) {
+      s5Plan.botFireworkTimer--;
+      if (s5Plan.botFireworkTimer <= 0) {
+        const fx = 160 + Math.random() * (W - 340);
+        spawnFirework(fx, H - 36, 12, 3.6 * spdScale, '#34d399');
+        s5Plan.botFireworkTimer = 46;
+      }
+    }
+
+    // 62s〜70s 円形形成・左回転・4方向乱射・①〜⑧塊の自機狙い
+    if (t >= 62.0 && t <= 70.0) {
+      if (!s5Plan.ringSpawned) {
+        s5Plan.ringSpawned = true;
+        const cx = 560, cy = 370, count = 20;
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 / count) * i;
+          addBullet(cx + Math.cos(ang) * 185, cy + Math.sin(ang) * 185, 0, 0, 7, '#a855f7', '#fff', 'ring', 14, 14, 0, 1, {
+            orbitCx: cx, orbitCy: cy, orbitR: 185, orbitAngle: ang, orbitSpeed: 0.032, orbitUntil: 70.0
+          });
+        }
+      }
+      s5Plan.ringFireTimer--;
+      if (s5Plan.ringFireTimer <= 0) {
+        for (let d = 0; d < 4; d++) {
+          const a = s5Plan.ringAngle + d * (Math.PI / 2);
+          addBullet(560, 370, Math.cos(a) * 4.5 * spdScale, Math.sin(a) * 4.5 * spdScale, 6.5, '#facc15', '#fff', 'diamond');
+        }
+        s5Plan.ringAngle += 0.28;
+        s5Plan.ringFireTimer = 26;
+      }
+      s5Plan.octBurstTimer--;
+      if (s5Plan.octBurstTimer <= 0 && s5Plan.octBurstIndex < 8) {
+        const pts = [[560,185],[745,270],[745,470],[560,555],[375,470],[375,270],[450,220],[670,515]];
+        const [ox, oy] = pts[s5Plan.octBurstIndex++];
+        spawnOctBurstAt(ox, oy, '#38bdf8');
+        s5Plan.octBurstTimer = 30; // 0.5s
+      }
+    }
+
+    // 70s 暗転（0.2s）＋弾幕消去（タイマーは進行）
+    if (t >= 70.0 && !s5Plan.blackoutAt70Done) {
+      s5Plan.blackoutAt70Done = true;
+      triggerStage5Blackout('b70', 12);
+    }
+
+    // 70.5s〜84s 回転図形＆クローズアップ↔高速乱射の3回ループ
+    if (t >= 70.5 && t <= 84.0) {
+      s5Plan.shapeFireTimer--;
+      if (s5Plan.shapeFireTimer <= 0) {
+        const boost = 1 + Math.min(0.85, (t - 70.5) * 0.06);
+        for (let k = 0; k < 5; k++) {
+          const a = s5Plan.shapeAngle + k * (Math.PI * 2 / 5);
+          addBullet(560, 360, Math.cos(a) * 3.8 * boost * spdScale, Math.sin(a) * 3.8 * boost * spdScale, 6.5, '#f472b6', '#fff', 'diamond');
+        }
+        s5Plan.shapeAngle += 0.22;
+        s5Plan.shapeFireTimer = 18;
+      }
+      if (t >= 74.5) triggerStage5Blackout('loop1', 12);
+      if (t >= 78.5) triggerStage5Blackout('loop2', 12);
+      if (t >= 82.2) triggerStage5Blackout('loop3', 12);
+    }
+
+    // 84s〜100s ラスト発狂（少し遅め）
+    if (t >= 84.0) {
+      s5Plan.finalAimTimer--;
+      if (s5Plan.finalAimTimer <= 0) {
+        const a = Math.atan2(player.y - by, player.x - bx);
+        addBullet(bx - 120, by, Math.cos(a) * 4.3, Math.sin(a) * 4.3, 7, '#fb7185', '#fff', 'needle');
+        s5Plan.finalAimTimer = 90; // 1.5s
+      }
+      s5Plan.finalFireworkTimer--;
+      if (s5Plan.finalFireworkTimer <= 0) {
+        spawnFirework(260 + Math.random() * 520, 120 + Math.random() * 240, 10, 2.7, '#c084fc');
+        s5Plan.finalFireworkTimer = 76;
+      }
+      s5Plan.finalCornerTimer--;
+      if (s5Plan.finalCornerTimer <= 0) {
+        addBullet(64, 58, 2.8, 2.1, 6.5, '#38bdf8', '#fff', 'circle');
+        addBullet(W - 140, 58, -2.8, 2.1, 6.5, '#fbbf24', '#fff', 'circle');
+        s5Plan.finalCornerTimer = 42;
       }
     }
   }
 
   function spawnStagePatterns(idx, ex, bar, beat) {
-    if (idx === 0 && !ex) return;
-
+    if (idx === 4) return;
     const [bx, by] = STAGE_SPECS[idx].boss;
     const addB = (x, y, vx, vy, r, color, glow, shape = 'circle', w = r * 2, h = r * 2, wave = 0, accel = 1) =>
       addBullet(x, y, vx, vy, r, color, glow, shape, w, h, wave, accel);
@@ -952,11 +1094,6 @@
       const dangerX2 = safeRight ? 540 : W - 24;
       guides.push({ x: safeRight ? 820 : 120, y: 120, w: 340, h: 90, txt: safeRight ? 'DASH RIGHT!' : 'DASH LEFT!', age: 0, life: 120 });
       lasers.push({ x1: (dangerX1 + dangerX2) / 2, y1: 24, x2: (dangerX1 + dangerX2) / 2, y2: H - 24, wf: 95, af: 55, w: dangerX2 - dangerX1, color: 'rgba(244,63,94,0.65)', t: 0 });
-      for (let k = 0; k < 8; k++) {
-        const py = 90 + k * 72;
-        addB(40, py, 5.4, 0, 7, '#fbbf24', '#fff', 'diamond');
-        addB(W - 40, py, -5.4, 0, 7, '#38bdf8', '#fff', 'diamond');
-      }
     }
 
     if (idx === 0) {
@@ -965,52 +1102,16 @@
         const a = (Math.PI * 2 / n) * i + beat * 0.22, sp = ex ? 4.0 : 3.2;
         addB(bx, by, Math.cos(a) * sp, Math.sin(a) * sp, 7, ex ? '#38bdf8' : '#ff2a55', '#fff', pat % 2 ? 'diamond' : 'circle');
       }
-      if (pat >= 2 && beat % 2 === 0) {
-        const aim = Math.atan2(player.y - by, player.x - bx);
-        addB(bx, by, Math.cos(aim) * (ex ? 4.6 : 3.8), Math.sin(aim) * (ex ? 4.6 : 3.8), 7, '#ffd166', '#fff');
-      }
-      if (bar % 2 === 0) {
-        const fromLeft = beat % 2 === 0;
-        for (let r = 0; r < 4; r++) {
-          const y = 260 + r * 95;
-          addB(fromLeft ? 36 : W - 36, y, fromLeft ? 3.8 : -3.8, 0, 6.5, '#a855f7', '#fff', 'ring', 14, 14, 0.7);
-        }
-      }
-      if (bar >= 1) {
-        const rainX = 120 + ((beat * 260 + bar * 97) % (W - 240));
-        addB(rainX, 32, 0, ex ? 4.1 : 3.2, 6, '#f97316', '#fff', 'needle');
-      }
     } else if (idx === 1) {
       const lanes = [595, 490, 380, 260], ty = lanes[(bar + beat) % lanes.length];
       const a = Math.atan2(ty - by, 210 - bx), sp = ex ? 4.8 : 3.8;
       addB(bx - 24, by, Math.cos(a) * sp, Math.sin(a) * sp, 7, ex ? '#fbbf24' : '#1e3a8a', '#bae6fd', 'needle');
-      if (ex) {
-        addB(bx - 24, by, Math.cos(a + 0.18) * sp * 0.9, Math.sin(a + 0.18) * sp * 0.9, 7, '#a855f7', '#e9d5ff', 'star');
-        addB(bx - 24, by, Math.cos(a - 0.18) * sp * 0.9, Math.sin(a - 0.18) * sp * 0.9, 7, '#a855f7', '#e9d5ff', 'star');
-      }
-      const laneX = 180 + ((beat * 235 + (bar % 2) * 115) % (W - 360));
-      addB(laneX, 34, Math.sin(bar) * 1.1, ex ? 3.5 : 2.8, 6, '#dc2626', '#fff', 'diamond');
-      if (bar % 3 === 1 && beat === 2) {
-        addB(36, 460, 4.7, -0.4, 7, '#7c3aed', '#fff', 'bar', 32, 12);
-        addB(W - 36, 330, -4.7, 0.4, 7, '#7c3aed', '#fff', 'bar', 32, 12);
-      }
     } else if (idx === 2) {
       const count = ex ? 5 : 4;
       for (let i = 0; i < count; i++) {
         const a = Math.PI * 0.75 + (i / (count - 1)) * 0.48 + Math.sin(bar * 0.7) * 0.1;
         const sp = ex ? 4.1 : 3.2;
         addB(bx - 20, by, Math.cos(a) * sp, Math.sin(a) * sp, 7.5, i % 2 ? '#facc15' : '#f43f5e', '#fff', i % 2 ? 'circle' : 'ring', 16, 16, ex ? 1.1 : 0.6);
-      }
-      if (beat % 2 === 0) {
-        const bubbleX = 180 + ((bar * 260 + beat * 220) % (W - 360));
-        addB(bubbleX, H - 20, 0, -(ex ? 3.2 : 2.5), 8, '#f97316', '#fde047', 'ring');
-      }
-      if (stageState.waterState === 'swim' && beat === 0) {
-        for (let k = 0; k < 5; k++) {
-          const x = 220 + k * 210;
-          addB(x, 36, 0, 3.0, 7, '#fb7185', '#fff', 'circle');
-          addB(x, H - 36, 0, -3.0, 7, '#fb7185', '#fff', 'circle');
-        }
       }
     } else if (idx === 3) {
       const fan = ex ? 5 : 3;
@@ -1019,57 +1120,28 @@
         const sp = ex ? 4.6 : 3.7;
         addB(bx - 20, by, Math.cos(a) * sp, Math.sin(a) * sp, 7, i % 2 ? '#f472b6' : '#22d3ee', '#fff', 'pixel');
       }
-      if (bar % 4 === 1 && beat === 0) {
-        guides.push({ x: 240, y: 290, w: 620, h: 220, txt: 'CLIMB LEFT -> TOP RIGHT!', age: 0, life: 135 });
-        lasers.push({ x1: 0, y1: 615, x2: W, y2: 615, wf: 110, af: 60, w: 28, color: '#a3e635', t: 0 });
-      }
-      if (bar % 3 === 2 && beat === 1) {
-        const lx = 340 + ((bar * 190) % 620);
-        lasers.push({ x1: lx, y1: 24, x2: lx, y2: H - 24, wf: 85, af: 45, w: 36, color: '#22d3ee', t: 0 });
-      }
-      if (beat === 3) {
-        addB(36, 260 + (bar % 3) * 110, 4.8, 0, 8, '#facc15', '#fff', 'pixel');
-      }
-    } else {
-      const muzzleX = bx - 135, muzzleY = by - 12;
-      const rows = [595, 495, 380, 265];
-      addB(muzzleX, rows[(bar + beat) % rows.length], -(ex ? 5.9 : 4.8), 0, 7, beat % 2 ? '#f43f5e' : '#fbbf24', '#fff', 'bar', 34, 11);
-      for (let k = 0; k < (ex ? 3 : 2); k++) {
-        const a = Math.PI * 1.05 + (k - 1) * 0.22 + Math.sin(bar + beat) * 0.35, sp = ex ? 5.6 : 4.6;
-        addB(muzzleX, muzzleY, Math.cos(a) * sp, Math.sin(a) * sp, 6.5, '#38bdf8', '#fde047', 'needle');
-      }
-      if (bar % 2 === 0 && beat % 2 === 0) {
-        const px = 140 + ((bar * 173 + beat * 290) % (W - 440));
-        addB(px, 34, 0, ex ? 5.2 : 4.2, 7, '#c084fc', '#fff', 'bar', 26, 12);
-        addB(px + 80, H - 34, 0, -(ex ? 4.8 : 3.9), 7, '#f472b6', '#fff', 'bar', 26, 12);
-      }
     }
   }
 
   function computeTasInput() {
-    if (gameState.scene !== 'STAGE' || !player.alive || stageState.cleared) {
+    if (gameState.scene !== 'STAGE' || !player.alive || stageState.cleared || stageState.blackoutTimer > 0) {
       return { moveLeft: false, moveRight: false, wantJump: false };
     }
     const spec = CHAR_SPECS[settings.charIdx] || CHAR_SPECS[0];
-    let goalX = 520, goalY = 560;
-    if (stageIdx === 2 && stageState.waterState !== 'normal') { goalX = 520; goalY = 310; }
-    else if (stageIdx === 3) { goalX = lasers.some(l => l.y1 > 560) ? 680 : 350; goalY = lasers.some(l => l.y1 > 560) ? 315 : 495; }
-    else if (stageIdx === 4 && stageState.floorDestroyed) { goalX = 420; goalY = 370; }
-    if (guides.length) { const g = guides[guides.length - 1]; goalX = g.x + g.w / 2; goalY = g.y + g.h / 2; }
-
+    const goalX = stageState.floorDestroyed ? 420 : 520;
+    const goalY = stageState.floorDestroyed ? 370 : 560;
     const acts = [[0,0,0],[-1,0,0],[1,0,0],[0,0,1],[-1,0,1],[1,0,1]];
     let bestScore = -1e9, bestAct = acts[0];
     for (const [dx, _, jmp] of acts) {
       if (jmp && !player.grounded && player.jumpsLeft <= 0 && !player.swimMode) continue;
       let sx = player.x, sy = player.y, svy = player.vy, sg = player.grounded, sj = player.jumpsLeft, pen = 0;
       if (jmp) {
-        if (player.swimMode) svy = -spec.jump1 * 0.72;
-        else if (sg) { svy = -spec.jump1; sg = false; sj = 1; }
+        if (sg) { svy = -spec.jump1; sg = false; sj = 1; }
         else if (sj > 0) { svy = -spec.jump2; sj--; }
       }
-      for (let t = 1; t <= 26; t++) {
+      for (let t = 1; t <= 22; t++) {
         sx = Math.max(36, Math.min(W - 36, sx + dx * spec.speed));
-        svy = Math.min(11.5, svy + (player.swimMode ? 0.28 : 0.46));
+        svy = Math.min(11.5, svy + 0.46);
         sy += svy;
         for (const pl of platforms) {
           if (pl.state === 'broken') continue;
@@ -1079,17 +1151,8 @@
         }
         if ((stageIdx === 2 || stageState.floorDestroyed) && sy > H - 28) pen += 60000;
         for (const b of bullets) {
-          if (b.holdUntilExpand) continue;
           const bx = b.x + b.vx * t, by = b.y + b.vy * t;
-          if (Math.hypot(sx - bx, sy - by) - (player.hitRadius + b.r * 0.8 + 10) < 0) pen += 30000 / t;
-        }
-        for (const l of lasers) {
-          const lt = l.t + t;
-          if (lt >= l.wf - 8 && lt <= l.wf + l.af) {
-            const l2 = (l.x2 - l.x1) ** 2 + (l.y2 - l.y1) ** 2;
-            const proj = l2 ? Math.max(0, Math.min(1, ((sx - l.x1) * (l.x2 - l.x1) + (sy - l.y1) * (l.y2 - l.y1)) / l2)) : 0;
-            if (Math.hypot(sx - (l.x1 + proj * (l.x2 - l.x1)), sy - (l.y1 + proj * (l.y2 - l.y1))) < l.w * 0.5 + 18) pen += 35000 / t;
-          }
+          if (Math.hypot(sx - bx, sy - by) - (player.hitRadius + b.r * 0.8 + 8) < 0) pen += 30000 / t;
         }
       }
       const sc = -pen - Math.hypot(sx - goalX, sy - goalY) * 0.35 - (jmp ? 5 : 0);
@@ -1111,6 +1174,12 @@
       input.retryPressed = false;
       if (gameState.scene === 'STAGE') { enterStage(stageIdx, isExtraMode); return; }
       if (gameState.scene === 'HUB') { enterHub(); return; }
+    }
+
+    // 暗転中は操作停止
+    if (gameState.scene === 'STAGE' && stageState.blackoutTimer > 0) {
+      input.jumpPressed = false;
+      return;
     }
 
     const spec = CHAR_SPECS[settings.charIdx] || CHAR_SPECS[0];
@@ -1194,41 +1263,51 @@
     if (stageState.bossPulse > 0) stageState.bossPulse = Math.max(0, stageState.bossPulse - 0.05);
     if (stageState.beatFlash > 0) stageState.beatFlash = Math.max(0, stageState.beatFlash - 0.02);
 
+    // 暗転中でもタイマーは進める
     if (player.alive && !stageState.cleared) {
-      updateStage1Normal();
-    }
-
-    if (stageIdx === 2 && player.alive && !stageState.cleared) {
-      stageState.waterTimer++;
-      if (stageState.waterState === 'normal' && stageState.waterTimer >= 840) {
-        stageState.waterState = 'warn'; stageState.waterTimer = 0;
-        platforms.forEach(p => { if (p.type !== 'wall') p.state = 'warn'; });
-        guides.push({ x: 300, y: 180, w: 680, h: 120, txt: 'WARNING! FLOOR VANISHING -> SWIM!', age: 0, life: 120 });
-      } else if (stageState.waterState === 'warn' && stageState.waterTimer >= 110) {
-        stageState.waterState = 'swim'; stageState.waterTimer = 0;
-        platforms.forEach(p => { if (p.type !== 'wall') p.state = 'broken'; });
-        player.swimMode = true; spawnParticles(W / 2, 640, '#38bdf8', 36, 9);
-      } else if (stageState.waterState === 'swim' && stageState.waterTimer >= 600) {
-        stageState.waterState = 'normal'; stageState.waterTimer = 0;
-        platforms.forEach(p => { p.state = 'solid'; });
-        player.swimMode = false; if (player.y > 600) player.y = 595;
+      stageState.elapsed += 1 / 60;
+      stageState.timer -= 1 / 60;
+      if (stageState.timer <= 0) {
+        stageState.timer = 0; stageState.cleared = true; bullets = []; lasers = []; stageState.blackoutTimer = 0;
+        audio.stopAll(); audio.playClear();
+        spawnParticles(stageState.returnWarp.x, stageState.returnWarp.y, '#74c69d', 55, 11);
+        if (saveData) {
+          if (isExtraMode) saveData.clearedEx[stageIdx] = true;
+          else { saveData.cleared[stageIdx] = true; if (stageIdx === 4) saveData.extraUnlocked = true; }
+          writeSave();
+        }
+        syncGearLockUI();
       }
-      if (player.y > H + 12) killPlayer();
     }
 
-    const prog = 1 - stageState.timer / stageState.duration;
-    if (stageIdx === 4 && isExtraMode && !stageState.floorDestroyed && prog >= 2 / 3) {
-      stageState.floorDestroyed = true;
-      platforms.forEach(p => { if (p.isGround) p.state = 'broken'; });
-      gameState.shakeTimer = 24;
-      spawnParticles(W / 2, 645, '#ef4444', 50, 11);
-      guides.push({ x: 200, y: 240, w: 520, h: 150, txt: 'FLOOR DESTROYED! USE PLATFORMS!', age: 0, life: 140 });
+    if (stageState.blackoutTimer > 0) {
+      stageState.blackoutTimer--;
+      return;
     }
+
+    if (player.alive && !stageState.cleared && stageIdx === 4) {
+      updateStage5Timeline();
+    }
+
     if (stageState.floorDestroyed && player.y > H + 12) killPlayer();
 
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
-      if (b.holdUntilExpand) { b.age++; continue; }
+      b.age++;
+
+      if (b.orbitUntil && stageState.elapsed <= b.orbitUntil) {
+        b.orbitAngle += b.orbitSpeed;
+        b.x = b.orbitCx + Math.cos(b.orbitAngle) * b.orbitR;
+        b.y = b.orbitCy + Math.sin(b.orbitAngle) * b.orbitR;
+        if (player.alive && !stageState.cleared && Math.hypot(player.x - b.x, player.y - b.y) < player.hitRadius + b.r * 0.78) killPlayer();
+        continue;
+      }
+
+      if (b.freezeAtAge && b.age >= b.freezeAtAge) {
+        b.vx = 0; b.vy = 0;
+        b.color = '#f43f5e';
+      }
+
       if (b.splitAtAge && b.age === b.splitAtAge) {
         const base = b.splitBaseAngle || 0, sp = b.splitSpeed || 4.0;
         for (let k = 0; k < 6; k++) {
@@ -1239,10 +1318,26 @@
         bullets.splice(i, 1);
         continue;
       }
-      b.age++;
-      if (b.accel && b.accel !== 1) { b.vx *= b.accel; b.vy *= b.accel; }
-      b.x += b.vx + (b.wave ? Math.cos(b.age * 0.09) * b.wave : 0); b.y += b.vy;
-      if (b.x < -80 || b.x > W + 80 || b.y < -80 || b.y > H + 80) { bullets.splice(i, 1); continue; }
+
+      b.x += b.vx + (b.wave ? Math.cos(b.age * 0.09) * b.wave : 0);
+      b.y += b.vy;
+
+      if (b.crossTargetY && b.vy > 0 && b.y >= b.crossTargetY) {
+        spawnFirework(b.x, b.y, 4, 4.0, '#ec4899');
+        bullets.splice(i, 1);
+        continue;
+      }
+
+      if (b.reflectLeft > 0) {
+        if (b.x < 32 || b.x > W - 32) { b.vx *= -1; b.reflectLeft--; }
+        if (b.y < 32 || b.y > H - 32) { b.vy *= -1; b.reflectLeft--; }
+        for (const p of platforms) {
+          if (p.state === 'broken' || p.type === 'wall') continue;
+          if (b.x > p.x && b.x < p.x + p.w && Math.abs(b.y - p.y) < 12) { b.vy *= -1; b.reflectLeft--; break; }
+        }
+      }
+
+      if (b.x < -100 || b.x > W + 100 || b.y < -100 || b.y > H + 100) { bullets.splice(i, 1); continue; }
       if (player.alive && !stageState.cleared) {
         const hitOk = b.shape === 'bar'
           ? (Math.abs(player.x - b.x) < b.w * 0.45 + 5 && Math.abs(player.y - b.y) < b.h * 0.45 + 5)
@@ -1262,22 +1357,6 @@
     }
 
     for (let i = guides.length - 1; i >= 0; i--) if (++guides[i].age >= guides[i].life) guides.splice(i, 1);
-
-    if (player.alive && !stageState.cleared) {
-      stageState.elapsed += 1 / 60;
-      stageState.timer -= 1 / 60;
-      if (stageState.timer <= 0) {
-        stageState.timer = 0; stageState.cleared = true; bullets = []; lasers = [];
-        audio.stopAll(); audio.playClear();
-        spawnParticles(stageState.returnWarp.x, stageState.returnWarp.y, '#74c69d', 55, 11);
-        if (saveData) {
-          if (isExtraMode) saveData.clearedEx[stageIdx] = true;
-          else { saveData.cleared[stageIdx] = true; if (stageIdx === 4) saveData.extraUnlocked = true; }
-          writeSave();
-        }
-        syncGearLockUI();
-      }
-    }
 
     if (stageState.cleared && player.alive) {
       const rw = stageState.returnWarp;
@@ -1322,161 +1401,32 @@
     const ci = settings.charIdx || 0;
     const sc = 1 + pulse * 0.04;
     const sway = Math.sin(time * (extra ? 6.5 : 2.8)) * (extra ? 5 : 2.5);
-
     const pal = extra
-      ? {
-          aura: 'rgba(127, 29, 29, 0.42)',
-          cape: '#3b0764',
-          capeHi: '#e11d48',
-          hair: '#18181b',
-          skin: '#4c1d95',
-          shirt: '#09090b',
-          pants: '#27091c',
-          boot: '#000000',
-          eye: '#ff1e42',
-          mouth: '#000000',
-          gun: '#09090b',
-          outline: '#ff4d6d'
-        }
-      : ci === 1
-        ? {
-            aura: 'rgba(244, 114, 182, 0.16)',
-            cape: '#be123c',
-            capeHi: '#fb7185',
-            hair: '#78350f',
-            skin: '#ffcdb2',
-            shirt: '#db2777',
-            pants: '#831843',
-            boot: '#1e1b4b',
-            eye: '#111827',
-            mouth: '#4c0519',
-            gun: '#1f2937',
-            outline: '#fff1f2'
-          }
-        : ci === 2
-          ? {
-              aura: 'rgba(148, 163, 184, 0.18)',
-              cape: '#991b1b',
-              capeHi: '#ef4444',
-              hair: '#475569',
-              skin: '#94a3b8',
-              shirt: '#334155',
-              pants: '#1e293b',
-              boot: '#0f172a',
-              eye: '#ef4444',
-              mouth: '#09090b',
-              gun: '#111827',
-              outline: '#e2e8f0'
-            }
-          : {
-              aura: 'rgba(255, 209, 102, 0.18)',
-              cape: '#b91c1c',
-              capeHi: '#ef4444',
-              hair: '#5c3a21',
-              skin: '#ffcdb2',
-              shirt: '#1d4ed8',
-              pants: '#1e3a8a',
-              boot: '#111827',
-              eye: '#111827',
-              mouth: '#3b0764',
-              gun: '#111827',
-              outline: '#ffffff'
-            };
+      ? { aura: 'rgba(127,29,29,0.42)', cape: '#3b0764', capeHi: '#e11d48', hair: '#18181b', skin: '#4c1d95', shirt: '#09090b', pants: '#27091c', boot: '#000', eye: '#ff1e42', mouth: '#000', gun: '#09090b', outline: '#ff4d6d' }
+      : { aura: 'rgba(255,209,102,0.18)', cape: '#b91c1c', capeHi: '#ef4444', hair: '#5c3a21', skin: '#ffcdb2', shirt: '#1d4ed8', pants: '#1e3a8a', boot: '#111827', eye: '#111827', mouth: '#3b0764', gun: '#111827', outline: '#fff' };
 
-    ctx.save();
-    ctx.translate(bx, by + sway);
-    ctx.scale(sc, sc);
-
+    ctx.save(); ctx.translate(bx, by + sway); ctx.scale(sc, sc);
     if (extra) {
-      ctx.fillStyle = pal.aura;
-      ctx.beginPath();
-      ctx.ellipse(15, 0, 148, 142, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 30, 66, 0.48)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, -10, 118 + Math.sin(time * 8) * 6, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.fillStyle = pal.aura; ctx.beginPath(); ctx.ellipse(15, 0, 148, 142, 0, 0, Math.PI * 2); ctx.fill();
     }
-
-    const px = (x, y, w, h, color) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, w, h);
-    };
-
+    const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
     ctx.fillStyle = pal.cape;
-    ctx.beginPath();
-    ctx.moveTo(24, -44);
-    ctx.lineTo(138, -24 + Math.sin(time * 5) * 8);
-    ctx.lineTo(166, 46 + Math.cos(time * 5) * 8);
-    ctx.lineTo(74, 78);
-    ctx.lineTo(20, 42);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = pal.outline;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    ctx.fillStyle = pal.capeHi;
-    ctx.beginPath();
-    ctx.moveTo(46, -26);
-    ctx.lineTo(134, -12 + Math.sin(time * 5) * 8);
-    ctx.lineTo(148, 22);
-    ctx.lineTo(54, 16);
-    ctx.closePath();
-    ctx.fill();
-
-    px(-58, 56, 36, 42, pal.pants);
-    px(12, 56, 36, 42, pal.pants);
-    px(-74, 92, 62, 34, pal.boot);
-    px(4, 92, 66, 34, pal.boot);
-    ctx.strokeStyle = pal.outline; ctx.lineWidth = 2;
-    ctx.strokeRect(-74, 92, 62, 34);
-    ctx.strokeRect(4, 92, 66, 34);
-
-    px(-56, -4, 108, 66, pal.shirt);
-    ctx.strokeStyle = pal.outline; ctx.lineWidth = 2.5;
-    ctx.strokeRect(-56, -4, 108, 66);
-
-    px(-136, -22, 62, 22, pal.gun);
-    px(-112, 0, 26, 28, pal.gun);
-    ctx.strokeStyle = pal.outline; ctx.lineWidth = 2;
-    ctx.strokeRect(-136, -22, 62, 22);
-
-    px(-68, -138, 128, 134, pal.skin);
-    ctx.strokeStyle = pal.outline; ctx.lineWidth = 3;
-    ctx.strokeRect(-68, -138, 128, 134);
-
-    px(-76, -156, 142, 34, pal.hair);
-    px(-76, -132, 24, 58, pal.hair);
-    px(40, -132, 26, 44, pal.hair);
-    if (ci === 1) {
-      px(-66, -168, 28, 16, '#facc15');
-    } else if (ci === 2) {
-      ctx.fillStyle = pal.hair;
-      ctx.beginPath(); ctx.moveTo(-64,-154); ctx.lineTo(-42,-194); ctx.lineTo(-14,-154); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(12,-154); ctx.lineTo(36,-194); ctx.lineTo(58,-154); ctx.fill();
-    }
-
-    px(-42, -104, 18, 34, pal.eye);
-    px(-4, -104, 18, 34, pal.eye);
-    if (extra) {
-      ctx.fillStyle = 'rgba(255, 30, 66, 0.35)';
-      ctx.beginPath(); ctx.arc(-33, -87, 22, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(5, -87, 22, 0, Math.PI * 2); ctx.fill();
-    }
-    px(-46, -54, 72, 34, pal.mouth);
-    px(-32, -36, 48, 16, extra ? '#ff1e42' : '#991b1b');
-
+    ctx.beginPath(); ctx.moveTo(24,-44); ctx.lineTo(138,-24+Math.sin(time*5)*8); ctx.lineTo(166,46+Math.cos(time*5)*8); ctx.lineTo(74,78); ctx.lineTo(20,42); ctx.closePath(); ctx.fill();
+    px(-58,56,36,42,pal.pants); px(12,56,36,42,pal.pants);
+    px(-74,92,62,34,pal.boot); px(4,92,66,34,pal.boot);
+    px(-56,-4,108,66,pal.shirt);
+    px(-136,-22,62,22,pal.gun); px(-112,0,26,28,pal.gun);
+    px(-68,-138,128,134,pal.skin);
+    px(-76,-156,142,34,pal.hair); px(-76,-132,24,58,pal.hair); px(40,-132,26,44,pal.hair);
+    px(-42,-104,18,34,pal.eye); px(-4,-104,18,34,pal.eye);
+    px(-46,-54,72,34,pal.mouth); px(-32,-36,48,16,extra ? '#ff1e42' : '#991b1b');
+    if (ci === 1) px(-66,-168,28,16,'#facc15');
     ctx.restore();
   }
 
   function drawPlatforms() {
     for (const p of platforms) {
       if (p.state === 'broken') continue;
-      if (p.state === 'warn' && Math.floor(stageState.waterTimer / 6) % 2 === 0) {
-        ctx.fillStyle = 'rgba(248, 113, 113, 0.55)'; ctx.fillRect(p.x, p.y, p.w, p.h); continue;
-      }
       if (isExtraMode && gameState.scene === 'STAGE') { ctx.fillStyle = '#450a0a'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#ef4444'; ctx.fillRect(p.x, p.y, p.w, 4); }
       else if (p.type === 'mtn_ground' || p.type === 'ground') { ctx.fillStyle = '#2b2d42'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#52b788'; ctx.fillRect(p.x, p.y, p.w, 12); }
       else if (p.type === 'mtn_wall' || p.type === 'wall') { ctx.fillStyle = '#1d2030'; ctx.fillRect(p.x, p.y, p.w, p.h); }
@@ -1484,373 +1434,58 @@
     }
   }
 
-  function drawChainsLock(r) {
-    ctx.save();
-    const drawChainLine = (x1, y1, x2, y2) => {
-      const dist = Math.hypot(x2 - x1, y2 - y1);
-      const ang = Math.atan2(y2 - y1, x2 - x1);
-      ctx.save();
-      ctx.translate(x1, y1);
-      ctx.rotate(ang);
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dist, 0); ctx.stroke();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([9, 5]);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dist, 0); ctx.stroke();
-      ctx.restore();
-    };
-    drawChainLine(-r * 1.05, -r * 0.72, r * 1.05, r * 0.72);
-    drawChainLine(-r * 1.05, r * 0.72, r * 1.05, -r * 0.72);
-    ctx.fillStyle = '#94a3b8';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(0, -10, 9, Math.PI, 0); ctx.stroke();
-    ctx.fillRect(-11, -9, 22, 18);
-    ctx.strokeRect(-11, -9, 22, 18);
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.arc(0, -1, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(-1.5, 0, 3, 5);
-    ctx.restore();
-  }
-
-  function drawSpriteWarp(x, y, r, time, frames, locked, cleared, useChainLock = false) {
+  function drawSpriteWarp(x, y, r, time, frames, locked, cleared) {
     ctx.save(); ctx.translate(x, y);
     if (cleared) ctx.globalAlpha = 0.32;
     const sprite = frames[Math.floor(time * 9) % frames.length];
     ctx.imageSmoothingEnabled = false;
     const size = r * 2.15;
     ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
-    if (locked) {
-      if (useChainLock) {
-        drawChainsLock(r);
-      } else {
-        ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(-r*0.85,-r*0.85); ctx.lineTo(r*0.85,r*0.85); ctx.moveTo(r*0.85,-r*0.85); ctx.lineTo(-r*0.85,r*0.85); ctx.stroke();
-      }
-    }
     ctx.restore();
   }
 
   function drawHub(time) {
     const sky = ctx.createLinearGradient(0, 0, 0, 630);
-    if (isExtraMode) {
-      sky.addColorStop(0, '#2b040a'); sky.addColorStop(0.55, '#7f1d1d'); sky.addColorStop(1, '#1c0404');
-    } else {
-      sky.addColorStop(0, '#56ccf2'); sky.addColorStop(0.58, '#bde0fe'); sky.addColorStop(1, '#e2f1ff');
-    }
+    if (isExtraMode) { sky.addColorStop(0, '#2b040a'); sky.addColorStop(0.55, '#7f1d1d'); sky.addColorStop(1, '#1c0404'); }
+    else { sky.addColorStop(0, '#56ccf2'); sky.addColorStop(0.58, '#bde0fe'); sky.addColorStop(1, '#e2f1ff'); }
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-
-    ctx.fillStyle = isExtraMode ? '#450a0a' : '#74a9cf';
-    ctx.beginPath();
-    ctx.moveTo(0,630); ctx.lineTo(220,270); ctx.lineTo(470,630); ctx.lineTo(640,180); ctx.lineTo(840,630); ctx.lineTo(1080,250); ctx.lineTo(W,630);
-    ctx.fill();
-
-    if (!isExtraMode) {
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      [0, 1, 2].forEach(i => {
-        const cx = ((time * 18 + i * 420) % (W + 220)) - 110;
-        const cy = 95 + i * 42;
-        ctx.beginPath(); ctx.ellipse(cx, cy, 68, 20, 0, 0, Math.PI * 2); ctx.fill();
-      });
-    }
-
     drawPlatforms();
-
-    const exUnlocked = devState.unlockChains || (saveData && saveData.extraUnlocked);
-    if (exUnlocked || hubAnim.active) {
-      const bridgeW = 160 * hubAnim.bridgeProgress;
-      ctx.fillStyle = isExtraMode ? '#7f1d1d' : '#4a1525';
-      ctx.fillRect(1120, 616, bridgeW, 18);
-      ctx.fillStyle = '#ff758f'; ctx.fillRect(1120, 614, bridgeW, 4);
-      const gateY = 470 - hubAnim.gateOpen * 165;
-      ctx.fillStyle = '#9d0208';
-      ctx.fillRect(1152, gateY, 14, 160); ctx.fillRect(1264, gateY, 14, 160);
-      ctx.strokeStyle = 'rgba(255,117,143,0.45)'; ctx.lineWidth = 2; ctx.strokeRect(1166, 480, 98, 150);
-    }
-
-    for (const w of warps) {
-      const frames = w.locked ? warpSprites.locked : (warpSprites[w.kind] || warpSprites.active);
-      drawSpriteWarp(w.x, w.y, w.r, time, frames, w.locked, w.cleared, w.id === 4);
-    }
+    for (const w of warps) drawSpriteWarp(w.x, w.y, w.r, time, warpSprites[w.kind] || warpSprites.active, w.locked, w.cleared);
     if (player.alive) drawChar(player.x, player.y, settings.charIdx, player.facing, player.animFrame, false);
-
-    if (hubAnim.active) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(15, 5, 10, 0.72)'; ctx.fillRect(0, H / 2 - 68, W, 136);
-      ctx.textAlign = 'center'; ctx.font = '900 44px sans-serif'; ctx.fillStyle = '#ff758f';
-      ctx.fillText('RIGHT PATH OPENED', W / 2, H / 2 - 4);
-      ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = '#ffd166';
-      ctx.fillText('Proceed to the far right gate...', W / 2, H / 2 + 38);
-      ctx.restore();
-    }
   }
 
-  // STAGE 5: 最終決戦・魔王城大広間背景
   function drawCastleBackdrop(time, extra) {
-    // 1. 城外の夜空／終末空
     const sky = ctx.createLinearGradient(0, 0, 0, 640);
-    if (extra) {
-      sky.addColorStop(0, '#140105');
-      sky.addColorStop(0.5, '#590d22');
-      sky.addColorStop(1, '#1f0308');
-    } else {
-      sky.addColorStop(0, '#0f172a');
-      sky.addColorStop(0.55, '#1e1b4b');
-      sky.addColorStop(1, '#31102f');
-    }
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
-
-    // 2. 巨大な月／日食リング（窓越しに見える演出）
-    ctx.save();
-    ctx.fillStyle = extra ? 'rgba(244, 63, 94, 0.25)' : 'rgba(253, 224, 71, 0.16)';
-    ctx.beginPath();
-    ctx.arc(640, 210, 145, 0, Math.PI * 2);
-    ctx.fill();
-    if (extra) {
-      ctx.strokeStyle = 'rgba(255, 77, 109, 0.35)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(640, 210, 155 + Math.sin(time * 5) * 6, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 3. 遠景の城の尖塔シルエット
-    ctx.fillStyle = extra ? '#190409' : '#111827';
-    const towers = [
-      { x: 140, w: 70, h: 320 },
-      { x: 350, w: 90, h: 390 },
-      { x: 640, w: 120, h: 440 },
-      { x: 920, w: 85, h: 370 }
-    ];
-    for (const tw of towers) {
-      ctx.fillRect(tw.x - tw.w / 2, 640 - tw.h, tw.w, tw.h);
-      ctx.beginPath();
-      ctx.moveTo(tw.x - tw.w * 0.62, 640 - tw.h);
-      ctx.lineTo(tw.x, 640 - tw.h - 95);
-      ctx.lineTo(tw.x + tw.w * 0.62, 640 - tw.h);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // 4. 城内の石壁と目地ライン
-    ctx.fillStyle = extra ? 'rgba(32, 6, 12, 0.72)' : 'rgba(24, 24, 37, 0.76)';
+    if (extra) { sky.addColorStop(0, '#140105'); sky.addColorStop(0.5, '#590d22'); sky.addColorStop(1, '#1f0308'); }
+    else { sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.55, '#1e1b4b'); sky.addColorStop(1, '#31102f'); }
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = extra ? 'rgba(32,6,12,0.72)' : 'rgba(24,24,37,0.76)';
     ctx.fillRect(24, 24, W - 48, 616);
-
-    ctx.strokeStyle = extra ? 'rgba(127, 29, 29, 0.32)' : 'rgba(71, 85, 105, 0.25)';
-    ctx.lineWidth = 1.5;
-    for (let y = 64; y < 640; y += 48) {
-      ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(W - 24, y); ctx.stroke();
-      const offset = ((y / 48) % 2) * 48;
-      for (let x = 24 + offset; x < W - 24; x += 96) {
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 48); ctx.stroke();
-      }
+    for (const wx of [270, 560, 850]) {
+      ctx.fillStyle = extra ? 'rgba(225,29,72,0.35)' : 'rgba(99,102,241,0.3)';
+      ctx.fillRect(wx - 40, 140, 80, 220);
     }
-
-    // 5. ゴシック調ステンドグラス高窓（3基）
-    const winXs = [270, 560, 850];
-    for (const wx of winXs) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(wx - 44, 360);
-      ctx.lineTo(wx - 44, 175);
-      ctx.quadraticCurveTo(wx, 105, wx + 44, 175);
-      ctx.lineTo(wx + 44, 360);
-      ctx.closePath();
-
-      const wg = ctx.createLinearGradient(0, 115, 0, 360);
-      if (extra) {
-        wg.addColorStop(0, 'rgba(225, 29, 72, 0.42)');
-        wg.addColorStop(1, 'rgba(88, 28, 135, 0.25)');
-      } else {
-        wg.addColorStop(0, 'rgba(99, 102, 241, 0.36)');
-        wg.addColorStop(1, 'rgba(245, 158, 11, 0.20)');
-      }
-      ctx.fillStyle = wg;
-      ctx.fill();
-
-      ctx.strokeStyle = extra ? '#7f1d1d' : '#475569';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-
-      // 窓の格子
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(wx, 128); ctx.lineTo(wx, 360);
-      ctx.moveTo(wx - 44, 230); ctx.lineTo(wx + 44, 230);
-      ctx.moveTo(wx - 44, 295); ctx.lineTo(wx + 44, 295);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 6. 大広間の石柱と上部アーチ
-    const pillarXs = [130, 415, 705, 995];
-    for (const px of pillarXs) {
+    for (const px of [130, 415, 705, 995]) {
       ctx.fillStyle = extra ? '#26070e' : '#1e2436';
       ctx.fillRect(px - 22, 24, 44, 616);
-      ctx.fillStyle = extra ? '#4c0519' : '#334155';
-      ctx.fillRect(px - 28, 24, 56, 22);
-      ctx.fillRect(px - 28, 612, 56, 28);
     }
-
-    // 7. 壁掛けの松明（篝火）と揺れる炎
-    const torchXs = [130, 415, 705];
-    for (let i = 0; i < torchXs.length; i++) {
-      const tx = torchXs[i], ty = 290;
-      const flicker = Math.sin(time * 14 + i * 2.1) * 4;
-      // 燭台
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(tx - 5, ty, 10, 26);
-      ctx.fillRect(tx - 11, ty - 4, 22, 6);
-      // 光輪
-      const glow = ctx.createRadialGradient(tx, ty - 14, 2, tx, ty - 14, 58 + flicker);
-      glow.addColorStop(0, extra ? 'rgba(244, 63, 94, 0.45)' : 'rgba(251, 191, 36, 0.42)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(tx, ty - 14, 64, 0, Math.PI * 2); ctx.fill();
-      // 炎
-      ctx.fillStyle = extra ? '#f43f5e' : '#f97316';
-      ctx.beginPath();
-      ctx.moveTo(tx - 9, ty - 4);
-      ctx.quadraticCurveTo(tx - 12, ty - 22, tx + flicker * 0.5, ty - 34 - Math.abs(flicker));
-      ctx.quadraticCurveTo(tx + 12, ty - 22, tx + 9, ty - 4);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = extra ? '#fda4af' : '#fef08a';
-      ctx.beginPath();
-      ctx.arc(tx, ty - 12, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 8. 玉座の絨毯・紅蓮の垂れ幕（ボス側）
-    ctx.fillStyle = extra ? 'rgba(136, 19, 55, 0.55)' : 'rgba(153, 27, 27, 0.5)';
-    ctx.fillRect(1020, 24, 150, 320);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(1026, 24, 138, 314);
-  }
-
-  function drawStageBackdrop(time) {
-    if (stageIdx === 4) {
-      drawCastleBackdrop(time, isExtraMode);
-      return;
-    }
-
-    const pal = [
-      ['#56ccf2', '#dff6ff'],
-      ['#bae6fd', '#f8fafc'],
-      ['#0284c7', '#bae6fd'],
-      ['#312e81', '#1e1b4b']
-    ][stageIdx];
-
-    const sky = ctx.createLinearGradient(0, 0, 0, 640);
-    sky.addColorStop(0, isExtraMode ? '#7f1d1d' : pal[0]);
-    sky.addColorStop(1, isExtraMode ? '#2b060d' : pal[1]);
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-
-    ctx.save();
-    if (isExtraMode) {
-      ctx.strokeStyle = 'rgba(254, 202, 202, 0.14)'; ctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
-        const r = 90 + ((time * 45 + i * 110) % 420);
-        ctx.beginPath(); ctx.arc(640, 340, r, 0, Math.PI * 2); ctx.stroke();
-      }
-    } else if (stageIdx === 0) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-      [0, 1, 2].forEach(i => {
-        const cx = ((time * 16 + i * 430) % (W + 240)) - 120;
-        ctx.beginPath(); ctx.ellipse(cx, 110 + i * 38, 72, 22, 0, 0, Math.PI * 2); ctx.fill();
-      });
-      ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
-      ctx.beginPath(); ctx.moveTo(0,640); ctx.lineTo(280,460); ctx.lineTo(640,530); ctx.lineTo(1020,440); ctx.lineTo(W,640); ctx.fill();
-    } else if (stageIdx === 1) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.beginPath(); ctx.moveTo(0,640); ctx.lineTo(240,360); ctx.lineTo(520,640); ctx.lineTo(820,330); ctx.lineTo(1120,640); ctx.lineTo(W,480); ctx.lineTo(W,640); ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      for (let i = 0; i < 22; i++) {
-        const sx = (i * 97 + time * 18) % W;
-        const sy = (i * 67 + time * 48) % 630;
-        ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (stageIdx === 2) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      for (let i = 0; i < 5; i++) {
-        const bx = 180 + i * 240 + Math.sin(time + i) * 24;
-        ctx.beginPath(); ctx.moveTo(bx - 30, 0); ctx.lineTo(bx + 30, 0); ctx.lineTo(bx + 90, 640); ctx.lineTo(bx - 90, 640); ctx.fill();
-      }
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'; ctx.lineWidth = 1.5;
-      for (let i = 0; i < 4; i++) {
-        const r = 70 + ((time * 36 + i * 95) % 340);
-        ctx.beginPath(); ctx.arc(640, 340, r, 0, Math.PI * 2); ctx.stroke();
-      }
-    } else if (stageIdx === 3) {
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)'; ctx.lineWidth = 1.2;
-      for (let x = 0; x <= W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 640); ctx.stroke(); }
-      for (let y = 0; y <= 640; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    }
-    ctx.restore();
-  }
-
-  function isBrightStageBackdrop() {
-    return !isExtraMode && (stageIdx === 0 || stageIdx === 1 || stageIdx === 2);
-  }
-
-  function drawBulletOutlined(b, darkOutline) {
-    const outerColor = darkOutline ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.85)';
-    const outerWidth = 1.3;
-
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.rotate(b.rot);
-
-    if (b.shape === 'bar') {
-      ctx.fillStyle = b.color;
-      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      ctx.lineWidth = outerWidth;
-      ctx.strokeStyle = outerColor;
-      ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
-    } else if (b.shape === 'pixel') {
-      ctx.fillStyle = b.color;
-      ctx.fillRect(-b.r, -b.r, b.r * 2, b.r * 2);
-      ctx.lineWidth = outerWidth;
-      ctx.strokeStyle = outerColor;
-      ctx.strokeRect(-b.r, -b.r, b.r * 2, b.r * 2);
-    } else if (b.shape === 'ring') {
-      ctx.lineWidth = 4.2;
-      ctx.strokeStyle = outerColor;
-      ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
-
-      ctx.lineWidth = 2.6;
-      ctx.strokeStyle = b.color;
-      ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      ctx.fillStyle = b.color;
-      ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
-
-      ctx.lineWidth = outerWidth;
-      ctx.strokeStyle = outerColor;
-      ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
-
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
-      ctx.beginPath(); ctx.arc(0, 0, b.r * 0.34, 0, Math.PI * 2); ctx.fill();
-    }
-
-    ctx.restore();
   }
 
   function drawStage(time) {
-    drawStageBackdrop(time);
+    if (stageIdx === 4) drawCastleBackdrop(time, isExtraMode);
+    else { ctx.fillStyle = '#14192b'; ctx.fillRect(0, 0, W, H); }
 
-    if (stageState.beatFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${stageState.beatFlash * 0.16})`; ctx.fillRect(0, 0, W, H); }
+    if (stageState.zoomActive) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,209,102,0.45)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(24, 24, W - 48, H - 48);
+      ctx.restore();
+    }
 
     for (const g of guides) {
-      ctx.fillStyle = 'rgba(250,204,21,0.18)'; ctx.fillRect(g.x, g.y, g.w, g.h);
-      ctx.strokeStyle = 'rgba(254,240,138,0.7)'; ctx.strokeRect(g.x, g.y, g.w, g.h);
-      ctx.fillStyle = '#0f172a'; ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(250,204,21,0.22)'; ctx.fillRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = '#fff'; ctx.font = '900 20px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(g.txt, g.x + g.w / 2, g.y + g.h / 2);
     }
 
@@ -1858,53 +1493,46 @@
 
     const [bx, by] = STAGE_SPECS[stageIdx].boss;
     if (!stageState.cleared) {
-      if (stageIdx === 4) {
-        drawFinalBossHero(bx, by, stageState.bossPulse, isExtraMode, time);
-      } else {
-        ctx.save(); ctx.translate(bx, by);
-        const sc = 1 + stageState.bossPulse * 0.24; ctx.scale(sc, sc);
-        ctx.fillStyle = isExtraMode ? '#ef4444' : '#ffd166';
-        ctx.strokeStyle = 'rgba(15,23,42,0.75)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
+      if (stageIdx === 4) drawFinalBossHero(bx, by, stageState.bossPulse, isExtraMode, time);
+      else { ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(bx, by, 28, 0, Math.PI * 2); ctx.fill(); }
     }
 
-    for (const l of lasers) {
-      ctx.save(); ctx.strokeStyle = l.color;
-      if (l.t <= l.wf) { ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); }
-      else { ctx.lineWidth = l.w; ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); }
-      ctx.restore();
-    }
-
-    const darkOutline = isBrightStageBackdrop();
     for (const b of bullets) {
-      drawBulletOutlined(b, darkOutline);
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot);
+      ctx.fillStyle = b.color;
+      if (b.shape === 'ring') {
+        ctx.strokeStyle = b.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
     ctx.textAlign = 'center';
     if (stageState.cleared) {
-      ctx.font = '900 48px sans-serif';
-      ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 4;
-      ctx.strokeText('CLEAR!', W / 2, H / 2 - 92);
-      ctx.fillStyle = '#ffd166'; ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
+      ctx.font = '900 48px sans-serif'; ctx.fillStyle = '#ffd166';
+      ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
       drawSpriteWarp(stageState.returnWarp.x, stageState.returnWarp.y, stageState.returnWarp.r, time, warpSprites.retHub, false, false);
     } else {
       ctx.font = '900 42px monospace';
-      ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 3.5;
-      ctx.strokeText(stageState.timer.toFixed(2), W / 2, 68);
       ctx.fillStyle = stageState.timer <= 5.0 ? '#ff4d6d' : '#fff';
       ctx.fillText(stageState.timer.toFixed(2), W / 2, 68);
     }
 
-    if (player.alive) {
-      drawChar(player.x, player.y, settings.charIdx, player.facing, player.animFrame, player.swimMode);
-    } else {
+    if (player.alive) drawChar(player.x, player.y, settings.charIdx, player.facing, player.animFrame, player.swimMode);
+    else {
       ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(0, H / 2 - 65, W, 130);
       ctx.font = '900 56px sans-serif'; ctx.fillStyle = '#ff4d6d'; ctx.fillText('GAME OVER', W / 2, H / 2 + 8);
       ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = '#ffd166'; ctx.fillText('Press [R] or Tap RETRY', W / 2, H / 2 + 44);
+    }
+
+    // 暗転（画面全体が黒く完全不可視・タイマーは進行）
+    if (stageState.blackoutTimer > 0) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
     }
   }
 
@@ -1931,14 +1559,18 @@
 
     const time = nowMs / 1000;
     ctx.save();
-    if (gameState.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+    if (gameState.shakeTimer > 0 && stageState.blackoutTimer <= 0) {
+      ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+    }
     if (gameState.scene === 'HUB') drawHub(time);
     else if (gameState.scene === 'STAGE') drawStage(time);
     else { ctx.fillStyle = '#0b0d14'; ctx.fillRect(0, 0, W, H); }
 
-    for (const pt of particles) { ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size); }
-    ctx.globalAlpha = 1;
-    if (gameState.flashAlpha > 0) { ctx.fillStyle = `rgba(255,255,255,${gameState.flashAlpha})`; ctx.fillRect(0, 0, W, H); }
+    if (stageState.blackoutTimer <= 0) {
+      for (const pt of particles) { ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size); }
+      ctx.globalAlpha = 1;
+      if (gameState.flashAlpha > 0) { ctx.fillStyle = `rgba(255,255,255,${gameState.flashAlpha})`; ctx.fillRect(0, 0, W, H); }
+    }
     ctx.restore();
     requestAnimationFrame(render);
   }
@@ -1962,13 +1594,8 @@
     document.getElementById('title-screen').classList.add('hidden'); document.getElementById('title-screen').classList.remove('active');
   }
 
-  document.getElementById('btn-character').addEventListener('click', () => {
-    syncCharUI();
-    document.getElementById('char-modal').classList.remove('hidden');
-  });
-  document.getElementById('btn-close-char').addEventListener('click', () => {
-    document.getElementById('char-modal').classList.add('hidden');
-  });
+  document.getElementById('btn-character').addEventListener('click', () => { syncCharUI(); document.getElementById('char-modal').classList.remove('hidden'); });
+  document.getElementById('btn-close-char').addEventListener('click', () => { document.getElementById('char-modal').classList.add('hidden'); });
   document.querySelectorAll('.char-choice-btn').forEach(btn => {
     btn.addEventListener('click', () => { settings.charIdx = Number(btn.dataset.char); writeSettings(); });
   });
