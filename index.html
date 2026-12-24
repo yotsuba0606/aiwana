@@ -96,7 +96,7 @@
       <button class="btn" id="btn-continue" disabled>CONTINUE</button>
       <button class="btn" id="btn-character">CHARACTER</button>
     </div>
-    <div class="ver-label">Ver1.06</div>
+    <div class="ver-label">Ver1.11</div>
   </div>
 
   <div id="char-modal" class="modal-backdrop hidden">
@@ -245,7 +245,7 @@
     { id: 1, name: 'STAGE 2 : SNOW',   theme: 'snow',   durN: 55,  durE: 65,  bpmN: 138, bpmE: 166, boss: [1135, 575] },
     { id: 2, name: 'STAGE 3 : WATER',  theme: 'water',  durN: 70,  durE: 85,  bpmN: 128, bpmE: 156, boss: [1125, 220] },
     { id: 3, name: 'STAGE 4 : RETRO',  theme: 'retro',  durN: 80,  durE: 100, bpmN: 146, bpmE: 176, boss: [1135, 535] },
-    { id: 4, name: 'STAGE 5 : PIANO',  theme: 'piano',  durN: 100, durE: 120, bpmN: 166, bpmE: 198, boss: [1130, 560] }
+    { id: 4, name: 'STAGE 5 : CASTLE', theme: 'castle', durN: 100, durE: 120, bpmN: 168, bpmE: 196, boss: [1065, 515] }
   ];
 
   let saveData = null;
@@ -303,11 +303,12 @@
     return c;
   });
   const warpSprites = {
-    active: makeSprites({ W: '#e0fbfc', L: '#90e0ef', G: '#00b4d8', D: '#03045e' }),
-    final:  makeSprites({ W: '#ffe5ec', L: '#ff758f', G: '#d90429', D: '#2b0510' }),
-    extra:  makeSprites({ W: '#fff0f3', L: '#ff4d6d', G: '#9d0208', D: '#1b0205' }),
-    locked: makeSprites({ W: '#adb5bd', L: '#6c757d', G: '#495057', D: '#212529' }),
-    retHub: makeSprites({ W: '#d8f3dc', L: '#74c69d', G: '#2d6a4f', D: '#081c15' })
+    active:      makeSprites({ W: '#e0fbfc', L: '#90e0ef', G: '#00b4d8', D: '#03045e' }),
+    finalNormal: makeSprites({ W: '#f1f5f9', L: '#cbd5e1', G: '#64748b', D: '#1e293b' }),
+    finalExtra:  makeSprites({ W: '#94a3b8', L: '#334155', G: '#0f172a', D: '#020617' }),
+    extra:       makeSprites({ W: '#fff0f3', L: '#ff4d6d', G: '#9d0208', D: '#1b0205' }),
+    locked:      makeSprites({ W: '#adb5bd', L: '#6c757d', G: '#495057', D: '#212529' }),
+    retHub:      makeSprites({ W: '#d8f3dc', L: '#74c69d', G: '#2d6a4f', D: '#081c15' })
   };
 
   class SoundEngine {
@@ -369,25 +370,148 @@
       this.stopAll(); this.init(); this.step = 0;
       const spec = STAGE_SPECS[stageIdx];
       const bpm = extra ? spec.bpmE : spec.bpmN;
+
+      // STAGE 1: MEADOW
+      if (stageIdx === 0) {
+        const stepMs = (60 / bpm / 4) * 1000;
+        const sc = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+        const pat = [0, 2, 4, 5, 6, 5, 4, 2, 1, 3, 5, 4, 6, 7, 5, 4];
+        const tick = () => {
+          const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
+          if (settings.sound === 'on') {
+            const climax = gameState.scene === 'STAGE' && stageState.timer <= Math.min(16, stageState.duration * 0.24);
+            if (idx % 4 === 0) this.tone(extra ? 125 : 105, 'sine', 0.09, extra ? 0.17 : 0.13, 40);
+            const bFreq = sc[(idx >> 1) % 4] * (extra ? 0.5 : 0.25);
+            this.tone(bFreq, extra ? 'sawtooth' : 'triangle', 0.14, extra ? 0.1 : 0.08);
+            const mFreq = sc[pat[idx]] * (climax ? 1.5 : 1) * (extra && idx % 2 === 1 ? 1.25 : 1);
+            this.tone(mFreq, extra ? 'sawtooth' : 'triangle', 0.16, climax ? 0.13 : 0.1);
+          }
+          if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
+          this.step++;
+        };
+        tick();
+        this.timer = setInterval(tick, stepMs);
+        return;
+      }
+
+      // STAGE 2: SNOW
+      if (stageIdx === 1) {
+        const stepMs = (60 / bpm / 3) * 1000;
+        const chords = [
+          [293.66, 440.00, 554.37, 659.25],
+          [246.94, 369.99, 493.88, 659.25],
+          [220.00, 329.63, 440.00, 554.37],
+          [196.00, 293.66, 392.00, 587.33]
+        ];
+        const arpOrder = [0, 1, 2, 3, 2, 1, 0, 2, 3, 2, 1, 3];
+        const tick = () => {
+          const s = this.step, bar = Math.floor(s / 12), idx = s % 12, beat = Math.floor(idx / 3);
+          const ch = chords[bar % chords.length];
+          if (settings.sound === 'on') {
+            const climax = gameState.scene === 'STAGE' && stageState.timer <= Math.min(16, stageState.duration * 0.24);
+            if (idx === 0) this.tone(ch[0] * 0.25, 'triangle', 0.55, extra ? 0.13 : 0.1);
+            if (idx === 6 && extra) this.tone(ch[0] * 0.5, 'sine', 0.25, 0.08);
+            const note = ch[arpOrder[idx]] * (climax && idx % 3 === 0 ? 1.5 : 1);
+            this.tone(note, 'sine', 0.24, extra ? 0.085 : 0.095);
+            if (extra && (idx === 3 || idx === 9)) this.tone(note * 2, 'triangle', 0.12, 0.055);
+          }
+          if (idx % 3 === 0 && onBeat) onBeat(bar, beat);
+          this.step++;
+        };
+        tick();
+        this.timer = setInterval(tick, stepMs);
+        return;
+      }
+
+      // STAGE 3: WATER
+      if (stageIdx === 2) {
+        const stepMs = (60 / bpm / 4) * 1000;
+        const roots = [146.83, 130.81, 110.00, 123.47];
+        const motif = [587.33, 0, 523.25, 0, 440.00, 523.25, 0, 392.00, 0, 440.00, 587.33, 0, 659.25, 0, 523.25, 440.00];
+        const tick = () => {
+          const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
+          const r = roots[bar % roots.length];
+          if (settings.sound === 'on') {
+            if (idx === 0 || idx === 10) this.tone(r * 0.5, 'sine', 0.35, 0.15, r * 0.35);
+            if (idx % 4 === 2) this.tone(r * 1.5, 'triangle', 0.18, extra ? 0.11 : 0.08);
+            const m = motif[idx];
+            if (m) this.tone(m * (extra ? 1.06 : 1), 'triangle', 0.26, 0.085);
+            const echo = motif[(idx + 11) % 16];
+            if (echo && idx % 2 === 1) this.tone(echo * 1.5, 'sine', 0.16, extra ? 0.07 : 0.045);
+          }
+          if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
+          this.step++;
+        };
+        tick();
+        this.timer = setInterval(tick, stepMs);
+        return;
+      }
+
+      // STAGE 4: RETRO
+      if (stageIdx === 3) {
+        const stepMs = (60 / bpm / 4) * 1000;
+        const prog = [
+          [220.00, 261.63, 329.63, 392.00, 440.00, 523.25, 440.00, 329.63],
+          [174.61, 220.00, 261.63, 349.23, 440.00, 392.00, 349.23, 261.63],
+          [196.00, 246.94, 293.66, 392.00, 493.88, 440.00, 392.00, 293.66],
+          [164.81, 246.94, 329.63, 392.00, 493.88, 587.33, 493.88, 392.00]
+        ];
+        const tick = () => {
+          const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
+          const sc = prog[bar % prog.length];
+          if (settings.sound === 'on') {
+            const bassBase = sc[0] * 0.5;
+            this.tone(idx % 2 === 0 ? bassBase : bassBase * 2, 'triangle', 0.09, extra ? 0.13 : 0.11);
+            const lead = sc[(idx * 3 + (bar % 2)) % sc.length] * (extra && idx >= 12 ? 1.5 : 1);
+            this.tone(lead, 'square', 0.09, extra ? 0.075 : 0.065);
+            if (idx % 2 === 1) this.tone(1760 + (idx % 4) * 320, 'square', 0.035, extra ? 0.045 : 0.03);
+          }
+          if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
+          this.step++;
+        };
+        tick();
+        this.timer = setInterval(tick, stepMs);
+        return;
+      }
+
+      // STAGE 5: CASTLE (最終決戦ボスバトル：重低音ツーバス＋刻みリフ＋緊迫リード)
       const stepMs = (60 / bpm / 4) * 1000;
-      const scales = [
-        [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
-        [329.63, 369.99, 392.00, 493.88, 523.25, 659.25, 739.99, 783.99],
-        [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
-        [261.63, 311.13, 349.23, 392.00, 466.16, 523.25, 622.25, 783.99],
-        [293.66, 329.63, 349.23, 440.00, 466.16, 554.37, 587.33, 698.46]
+      const bossBars = [
+        { root: 110.00, riff: [220.00, 220.00, 261.63, 220.00, 329.63, 220.00, 311.13, 293.66], lead: [659.25, 0, 622.25, 659.25, 783.99, 0, 659.25, 587.33] }, // Am
+        { root: 87.31,  riff: [174.61, 174.61, 220.00, 174.61, 261.63, 174.61, 293.66, 261.63], lead: [698.46, 0, 659.25, 587.33, 523.25, 0, 587.33, 659.25] }, // F
+        { root: 98.00,  riff: [196.00, 196.00, 246.94, 196.00, 293.66, 196.00, 329.63, 293.66], lead: [783.99, 0, 739.99, 783.99, 880.00, 0, 783.99, 659.25] }, // G
+        { root: 82.41,  riff: [164.81, 164.81, 207.65, 246.94, 329.63, 246.94, 207.65, 164.81], lead: [830.61, 783.99, 659.25, 587.33, 659.25, 0, 987.77, 0] } // E7 (緊迫の解決前)
       ];
-      const sc = scales[stageIdx];
-      const pat = [0, 2, 4, 5, 6, 5, 4, 2, 1, 3, 5, 4, 6, 7, 5, 4];
       const tick = () => {
         const s = this.step, bar = Math.floor(s / 16), idx = s % 16;
+        const climax = gameState.scene === 'STAGE' && stageState.timer <= Math.min(20, stageState.duration * 0.25);
+        const shift = climax ? 1.12246 : 1; // 終盤は全音転調して一気に盛り上げる
+        const bData = bossBars[bar % bossBars.length];
+
         if (settings.sound === 'on') {
-          const climax = gameState.scene === 'STAGE' && stageState.timer <= Math.min(16, stageState.duration * 0.24);
-          if (idx % 4 === 0) this.tone(extra ? 125 : 105, 'sine', 0.09, extra ? 0.17 : 0.13, 40);
-          const bFreq = sc[(idx >> 1) % 4] * (extra ? 0.5 : 0.25);
-          this.tone(bFreq, extra ? 'sawtooth' : 'triangle', 0.14, extra ? 0.1 : 0.08);
-          const mFreq = sc[pat[idx]] * (climax ? 1.5 : 1) * (extra && idx % 2 === 1 ? 1.25 : 1);
-          this.tone(mFreq, extra ? 'sawtooth' : 'triangle', 0.16, climax ? 0.13 : 0.1);
+          // 1. 重低音バスドラム＆スネアアクセント
+          if (idx % 4 === 0 || (extra && idx % 2 === 0) || (climax && idx % 2 === 0)) {
+            this.tone(extra ? 115 : 98, 'sine', 0.085, extra ? 0.19 : 0.16, 34);
+          }
+          if (idx === 4 || idx === 12) {
+            this.tone(240, 'triangle', 0.09, 0.11, 75);
+          }
+
+          // 2. 16分刻みの重厚リフ＆サブベース
+          const rNote = bData.riff[idx % 8] * shift;
+          this.tone(bData.root * 0.5 * shift, 'sawtooth', 0.11, extra ? 0.12 : 0.1);
+          this.tone(rNote, 'sawtooth', 0.085, idx % 2 === 0 ? 0.085 : 0.055);
+
+          // 3. ボス戦の鋭い主旋律（偶数ステップ中心＋オクターブ重ね）
+          if (idx % 2 === 0) {
+            const lNote = bData.lead[idx >> 1];
+            if (lNote) {
+              this.tone(lNote * shift, 'square', 0.19, extra ? 0.085 : 0.075);
+              if (climax || extra) {
+                this.tone(lNote * 1.5 * shift, 'triangle', 0.15, 0.045);
+              }
+            }
+          }
         }
         if (idx % 4 === 0 && onBeat) onBeat(bar, idx / 4);
         this.step++;
@@ -582,7 +706,7 @@
       { id: 1, x: 475, y: 582, r: 34, locked: false, cleared: !!list[1], kind: isExtraMode ? 'extra' : 'active' },
       { id: 2, x: 805, y: 582, r: 34, locked: false, cleared: !!list[2], kind: isExtraMode ? 'extra' : 'active' },
       { id: 3, x: 1095, y: 582, r: 34, locked: false, cleared: !!list[3], kind: isExtraMode ? 'extra' : 'active' },
-      { id: 4, x: 640, y: 292, r: 38, locked: !devState.unlockChains && !all4, cleared: !!list[4], kind: 'final' }
+      { id: 4, x: 640, y: 292, r: 38, locked: !devState.unlockChains && !all4, cleared: !!list[4], kind: isExtraMode ? 'finalExtra' : 'finalNormal' }
     ];
 
     if (exUnlocked && (hubAnim.bridgeProgress >= 0.85 || !hubAnim.active)) {
@@ -667,14 +791,14 @@
       player.x = 145;
     } else {
       platforms = [...wall, ground,
-        { x: 240, y: 535, w: 195, h: 16, type: 'plat', state: 'solid' },
-        { x: 560, y: 535, w: 195, h: 16, type: 'plat', state: 'solid' },
-        { x: 240, y: 415, w: 195, h: 16, type: 'plat', state: 'solid' },
-        { x: 560, y: 415, w: 195, h: 16, type: 'plat', state: 'solid' },
-        { x: 240, y: 295, w: 195, h: 16, type: 'plat', state: 'solid' },
-        { x: 560, y: 295, w: 195, h: 16, type: 'plat', state: 'solid' }
+        { x: 180, y: 535, w: 185, h: 16, type: 'plat', state: 'solid' },
+        { x: 470, y: 535, w: 185, h: 16, type: 'plat', state: 'solid' },
+        { x: 180, y: 415, w: 185, h: 16, type: 'plat', state: 'solid' },
+        { x: 470, y: 415, w: 185, h: 16, type: 'plat', state: 'solid' },
+        { x: 180, y: 295, w: 185, h: 16, type: 'plat', state: 'solid' },
+        { x: 470, y: 295, w: 185, h: 16, type: 'plat', state: 'solid' }
       ];
-      player.x = 320;
+      player.x = 260;
     }
 
     player.y = 640 - player.visualH / 2;
@@ -907,16 +1031,17 @@
         addB(36, 260 + (bar % 3) * 110, 4.8, 0, 8, '#facc15', '#fff', 'pixel');
       }
     } else {
+      const muzzleX = bx - 135, muzzleY = by - 12;
       const rows = [595, 495, 380, 265];
-      addB(bx - 24, rows[(bar + beat) % rows.length], -(ex ? 5.9 : 4.8), 0, 7, beat % 2 ? '#f43f5e' : '#fbbf24', '#fff', 'bar', 34, 11);
+      addB(muzzleX, rows[(bar + beat) % rows.length], -(ex ? 5.9 : 4.8), 0, 7, beat % 2 ? '#f43f5e' : '#fbbf24', '#fff', 'bar', 34, 11);
       for (let k = 0; k < (ex ? 3 : 2); k++) {
         const a = Math.PI * 1.05 + (k - 1) * 0.22 + Math.sin(bar + beat) * 0.35, sp = ex ? 5.6 : 4.6;
-        addB(bx - 20, by - 25, Math.cos(a) * sp, Math.sin(a) * sp, 6.5, '#38bdf8', '#fde047', 'needle');
+        addB(muzzleX, muzzleY, Math.cos(a) * sp, Math.sin(a) * sp, 6.5, '#38bdf8', '#fde047', 'needle');
       }
       if (bar % 2 === 0 && beat % 2 === 0) {
-        const px = 160 + ((bar * 173 + beat * 290) % (W - 360));
+        const px = 140 + ((bar * 173 + beat * 290) % (W - 440));
         addB(px, 34, 0, ex ? 5.2 : 4.2, 7, '#c084fc', '#fff', 'bar', 26, 12);
-        addB(px + 90, H - 34, 0, -(ex ? 4.8 : 3.9), 7, '#f472b6', '#fff', 'bar', 26, 12);
+        addB(px + 80, H - 34, 0, -(ex ? 4.8 : 3.9), 7, '#f472b6', '#fff', 'bar', 26, 12);
       }
     }
   }
@@ -926,10 +1051,10 @@
       return { moveLeft: false, moveRight: false, wantJump: false };
     }
     const spec = CHAR_SPECS[settings.charIdx] || CHAR_SPECS[0];
-    let goalX = 560, goalY = 560;
+    let goalX = 520, goalY = 560;
     if (stageIdx === 2 && stageState.waterState !== 'normal') { goalX = 520; goalY = 310; }
     else if (stageIdx === 3) { goalX = lasers.some(l => l.y1 > 560) ? 680 : 350; goalY = lasers.some(l => l.y1 > 560) ? 315 : 495; }
-    else if (stageIdx === 4 && stageState.floorDestroyed) { goalX = 480; goalY = 370; }
+    else if (stageIdx === 4 && stageState.floorDestroyed) { goalX = 420; goalY = 370; }
     if (guides.length) { const g = guides[guides.length - 1]; goalX = g.x + g.w / 2; goalY = g.y + g.h / 2; }
 
     const acts = [[0,0,0],[-1,0,0],[1,0,0],[0,0,1],[-1,0,1],[1,0,1]];
@@ -1097,7 +1222,7 @@
       platforms.forEach(p => { if (p.isGround) p.state = 'broken'; });
       gameState.shakeTimer = 24;
       spawnParticles(W / 2, 645, '#ef4444', 50, 11);
-      guides.push({ x: 230, y: 240, w: 540, h: 150, txt: 'FLOOR DESTROYED! USE PLATFORMS!', age: 0, life: 140 });
+      guides.push({ x: 200, y: 240, w: 520, h: 150, txt: 'FLOOR DESTROYED! USE PLATFORMS!', age: 0, life: 140 });
     }
     if (stageState.floorDestroyed && player.y > H + 12) killPlayer();
 
@@ -1191,6 +1316,159 @@
       ctx.fillStyle = devState.godMode ? '#06d6a0' : '#ff1e42'; ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
+  }
+
+  function drawFinalBossHero(bx, by, pulse, extra, time) {
+    const ci = settings.charIdx || 0;
+    const sc = 1 + pulse * 0.04;
+    const sway = Math.sin(time * (extra ? 6.5 : 2.8)) * (extra ? 5 : 2.5);
+
+    const pal = extra
+      ? {
+          aura: 'rgba(127, 29, 29, 0.42)',
+          cape: '#3b0764',
+          capeHi: '#e11d48',
+          hair: '#18181b',
+          skin: '#4c1d95',
+          shirt: '#09090b',
+          pants: '#27091c',
+          boot: '#000000',
+          eye: '#ff1e42',
+          mouth: '#000000',
+          gun: '#09090b',
+          outline: '#ff4d6d'
+        }
+      : ci === 1
+        ? {
+            aura: 'rgba(244, 114, 182, 0.16)',
+            cape: '#be123c',
+            capeHi: '#fb7185',
+            hair: '#78350f',
+            skin: '#ffcdb2',
+            shirt: '#db2777',
+            pants: '#831843',
+            boot: '#1e1b4b',
+            eye: '#111827',
+            mouth: '#4c0519',
+            gun: '#1f2937',
+            outline: '#fff1f2'
+          }
+        : ci === 2
+          ? {
+              aura: 'rgba(148, 163, 184, 0.18)',
+              cape: '#991b1b',
+              capeHi: '#ef4444',
+              hair: '#475569',
+              skin: '#94a3b8',
+              shirt: '#334155',
+              pants: '#1e293b',
+              boot: '#0f172a',
+              eye: '#ef4444',
+              mouth: '#09090b',
+              gun: '#111827',
+              outline: '#e2e8f0'
+            }
+          : {
+              aura: 'rgba(255, 209, 102, 0.18)',
+              cape: '#b91c1c',
+              capeHi: '#ef4444',
+              hair: '#5c3a21',
+              skin: '#ffcdb2',
+              shirt: '#1d4ed8',
+              pants: '#1e3a8a',
+              boot: '#111827',
+              eye: '#111827',
+              mouth: '#3b0764',
+              gun: '#111827',
+              outline: '#ffffff'
+            };
+
+    ctx.save();
+    ctx.translate(bx, by + sway);
+    ctx.scale(sc, sc);
+
+    if (extra) {
+      ctx.fillStyle = pal.aura;
+      ctx.beginPath();
+      ctx.ellipse(15, 0, 148, 142, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 30, 66, 0.48)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -10, 118 + Math.sin(time * 8) * 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const px = (x, y, w, h, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    ctx.fillStyle = pal.cape;
+    ctx.beginPath();
+    ctx.moveTo(24, -44);
+    ctx.lineTo(138, -24 + Math.sin(time * 5) * 8);
+    ctx.lineTo(166, 46 + Math.cos(time * 5) * 8);
+    ctx.lineTo(74, 78);
+    ctx.lineTo(20, 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = pal.outline;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = pal.capeHi;
+    ctx.beginPath();
+    ctx.moveTo(46, -26);
+    ctx.lineTo(134, -12 + Math.sin(time * 5) * 8);
+    ctx.lineTo(148, 22);
+    ctx.lineTo(54, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    px(-58, 56, 36, 42, pal.pants);
+    px(12, 56, 36, 42, pal.pants);
+    px(-74, 92, 62, 34, pal.boot);
+    px(4, 92, 66, 34, pal.boot);
+    ctx.strokeStyle = pal.outline; ctx.lineWidth = 2;
+    ctx.strokeRect(-74, 92, 62, 34);
+    ctx.strokeRect(4, 92, 66, 34);
+
+    px(-56, -4, 108, 66, pal.shirt);
+    ctx.strokeStyle = pal.outline; ctx.lineWidth = 2.5;
+    ctx.strokeRect(-56, -4, 108, 66);
+
+    px(-136, -22, 62, 22, pal.gun);
+    px(-112, 0, 26, 28, pal.gun);
+    ctx.strokeStyle = pal.outline; ctx.lineWidth = 2;
+    ctx.strokeRect(-136, -22, 62, 22);
+
+    px(-68, -138, 128, 134, pal.skin);
+    ctx.strokeStyle = pal.outline; ctx.lineWidth = 3;
+    ctx.strokeRect(-68, -138, 128, 134);
+
+    px(-76, -156, 142, 34, pal.hair);
+    px(-76, -132, 24, 58, pal.hair);
+    px(40, -132, 26, 44, pal.hair);
+    if (ci === 1) {
+      px(-66, -168, 28, 16, '#facc15');
+    } else if (ci === 2) {
+      ctx.fillStyle = pal.hair;
+      ctx.beginPath(); ctx.moveTo(-64,-154); ctx.lineTo(-42,-194); ctx.lineTo(-14,-154); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(12,-154); ctx.lineTo(36,-194); ctx.lineTo(58,-154); ctx.fill();
+    }
+
+    px(-42, -104, 18, 34, pal.eye);
+    px(-4, -104, 18, 34, pal.eye);
+    if (extra) {
+      ctx.fillStyle = 'rgba(255, 30, 66, 0.35)';
+      ctx.beginPath(); ctx.arc(-33, -87, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(5, -87, 22, 0, Math.PI * 2); ctx.fill();
+    }
+    px(-46, -54, 72, 34, pal.mouth);
+    px(-32, -36, 48, 16, extra ? '#ff1e42' : '#991b1b');
+
+    ctx.restore();
   }
 
   function drawPlatforms() {
@@ -1309,14 +1587,164 @@
     }
   }
 
+  // STAGE 5: 最終決戦・魔王城大広間背景
+  function drawCastleBackdrop(time, extra) {
+    // 1. 城外の夜空／終末空
+    const sky = ctx.createLinearGradient(0, 0, 0, 640);
+    if (extra) {
+      sky.addColorStop(0, '#140105');
+      sky.addColorStop(0.5, '#590d22');
+      sky.addColorStop(1, '#1f0308');
+    } else {
+      sky.addColorStop(0, '#0f172a');
+      sky.addColorStop(0.55, '#1e1b4b');
+      sky.addColorStop(1, '#31102f');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. 巨大な月／日食リング（窓越しに見える演出）
+    ctx.save();
+    ctx.fillStyle = extra ? 'rgba(244, 63, 94, 0.25)' : 'rgba(253, 224, 71, 0.16)';
+    ctx.beginPath();
+    ctx.arc(640, 210, 145, 0, Math.PI * 2);
+    ctx.fill();
+    if (extra) {
+      ctx.strokeStyle = 'rgba(255, 77, 109, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(640, 210, 155 + Math.sin(time * 5) * 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. 遠景の城の尖塔シルエット
+    ctx.fillStyle = extra ? '#190409' : '#111827';
+    const towers = [
+      { x: 140, w: 70, h: 320 },
+      { x: 350, w: 90, h: 390 },
+      { x: 640, w: 120, h: 440 },
+      { x: 920, w: 85, h: 370 }
+    ];
+    for (const tw of towers) {
+      ctx.fillRect(tw.x - tw.w / 2, 640 - tw.h, tw.w, tw.h);
+      ctx.beginPath();
+      ctx.moveTo(tw.x - tw.w * 0.62, 640 - tw.h);
+      ctx.lineTo(tw.x, 640 - tw.h - 95);
+      ctx.lineTo(tw.x + tw.w * 0.62, 640 - tw.h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 4. 城内の石壁と目地ライン
+    ctx.fillStyle = extra ? 'rgba(32, 6, 12, 0.72)' : 'rgba(24, 24, 37, 0.76)';
+    ctx.fillRect(24, 24, W - 48, 616);
+
+    ctx.strokeStyle = extra ? 'rgba(127, 29, 29, 0.32)' : 'rgba(71, 85, 105, 0.25)';
+    ctx.lineWidth = 1.5;
+    for (let y = 64; y < 640; y += 48) {
+      ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(W - 24, y); ctx.stroke();
+      const offset = ((y / 48) % 2) * 48;
+      for (let x = 24 + offset; x < W - 24; x += 96) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 48); ctx.stroke();
+      }
+    }
+
+    // 5. ゴシック調ステンドグラス高窓（3基）
+    const winXs = [270, 560, 850];
+    for (const wx of winXs) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(wx - 44, 360);
+      ctx.lineTo(wx - 44, 175);
+      ctx.quadraticCurveTo(wx, 105, wx + 44, 175);
+      ctx.lineTo(wx + 44, 360);
+      ctx.closePath();
+
+      const wg = ctx.createLinearGradient(0, 115, 0, 360);
+      if (extra) {
+        wg.addColorStop(0, 'rgba(225, 29, 72, 0.42)');
+        wg.addColorStop(1, 'rgba(88, 28, 135, 0.25)');
+      } else {
+        wg.addColorStop(0, 'rgba(99, 102, 241, 0.36)');
+        wg.addColorStop(1, 'rgba(245, 158, 11, 0.20)');
+      }
+      ctx.fillStyle = wg;
+      ctx.fill();
+
+      ctx.strokeStyle = extra ? '#7f1d1d' : '#475569';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // 窓の格子
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wx, 128); ctx.lineTo(wx, 360);
+      ctx.moveTo(wx - 44, 230); ctx.lineTo(wx + 44, 230);
+      ctx.moveTo(wx - 44, 295); ctx.lineTo(wx + 44, 295);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6. 大広間の石柱と上部アーチ
+    const pillarXs = [130, 415, 705, 995];
+    for (const px of pillarXs) {
+      ctx.fillStyle = extra ? '#26070e' : '#1e2436';
+      ctx.fillRect(px - 22, 24, 44, 616);
+      ctx.fillStyle = extra ? '#4c0519' : '#334155';
+      ctx.fillRect(px - 28, 24, 56, 22);
+      ctx.fillRect(px - 28, 612, 56, 28);
+    }
+
+    // 7. 壁掛けの松明（篝火）と揺れる炎
+    const torchXs = [130, 415, 705];
+    for (let i = 0; i < torchXs.length; i++) {
+      const tx = torchXs[i], ty = 290;
+      const flicker = Math.sin(time * 14 + i * 2.1) * 4;
+      // 燭台
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(tx - 5, ty, 10, 26);
+      ctx.fillRect(tx - 11, ty - 4, 22, 6);
+      // 光輪
+      const glow = ctx.createRadialGradient(tx, ty - 14, 2, tx, ty - 14, 58 + flicker);
+      glow.addColorStop(0, extra ? 'rgba(244, 63, 94, 0.45)' : 'rgba(251, 191, 36, 0.42)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(tx, ty - 14, 64, 0, Math.PI * 2); ctx.fill();
+      // 炎
+      ctx.fillStyle = extra ? '#f43f5e' : '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(tx - 9, ty - 4);
+      ctx.quadraticCurveTo(tx - 12, ty - 22, tx + flicker * 0.5, ty - 34 - Math.abs(flicker));
+      ctx.quadraticCurveTo(tx + 12, ty - 22, tx + 9, ty - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = extra ? '#fda4af' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(tx, ty - 12, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 8. 玉座の絨毯・紅蓮の垂れ幕（ボス側）
+    ctx.fillStyle = extra ? 'rgba(136, 19, 55, 0.55)' : 'rgba(153, 27, 27, 0.5)';
+    ctx.fillRect(1020, 24, 150, 320);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1026, 24, 138, 314);
+  }
+
   function drawStageBackdrop(time) {
-    // コンセプト準拠の背景色
+    if (stageIdx === 4) {
+      drawCastleBackdrop(time, isExtraMode);
+      return;
+    }
+
     const pal = [
-      ['#56ccf2', '#dff6ff'], // 1: MEADOW（明るい青空）
-      ['#bae6fd', '#f8fafc'], // 2: SNOW（澄んだ雪空・白銀）
-      ['#0284c7', '#bae6fd'], // 3: WATER（透明感のある海中）
-      ['#312e81', '#1e1b4b'], // 4: RETRO（ネオンパープル）
-      ['#3f2e1d', '#18181b']  // 5: PIANO（ロイヤルゴールド＆ダークホール）
+      ['#56ccf2', '#dff6ff'],
+      ['#bae6fd', '#f8fafc'],
+      ['#0284c7', '#bae6fd'],
+      ['#312e81', '#1e1b4b']
     ][stageIdx];
 
     const sky = ctx.createLinearGradient(0, 0, 0, 640);
@@ -1326,14 +1754,12 @@
 
     ctx.save();
     if (isExtraMode) {
-      // EXTRA共通の赤黒の波紋パルス
       ctx.strokeStyle = 'rgba(254, 202, 202, 0.14)'; ctx.lineWidth = 2;
       for (let i = 0; i < 4; i++) {
         const r = 90 + ((time * 45 + i * 110) % 420);
         ctx.beginPath(); ctx.arc(640, 340, r, 0, Math.PI * 2); ctx.stroke();
       }
     } else if (stageIdx === 0) {
-      // 草原の遠い丘と流れる雲
       ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
       [0, 1, 2].forEach(i => {
         const cx = ((time * 16 + i * 430) % (W + 240)) - 120;
@@ -1342,7 +1768,6 @@
       ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
       ctx.beginPath(); ctx.moveTo(0,640); ctx.lineTo(280,460); ctx.lineTo(640,530); ctx.lineTo(1020,440); ctx.lineTo(W,640); ctx.fill();
     } else if (stageIdx === 1) {
-      // 雪山シルエット＋舞う雪粒
       ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
       ctx.beginPath(); ctx.moveTo(0,640); ctx.lineTo(240,360); ctx.lineTo(520,640); ctx.lineTo(820,330); ctx.lineTo(1120,640); ctx.lineTo(W,480); ctx.lineTo(W,640); ctx.fill();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
@@ -1352,7 +1777,6 @@
         ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill();
       }
     } else if (stageIdx === 2) {
-      // 海中の光の筋と波紋
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       for (let i = 0; i < 5; i++) {
         const bx = 180 + i * 240 + Math.sin(time + i) * 24;
@@ -1364,73 +1788,55 @@
         ctx.beginPath(); ctx.arc(640, 340, r, 0, Math.PI * 2); ctx.stroke();
       }
     } else if (stageIdx === 3) {
-      // レトロネオングリッド
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)'; ctx.lineWidth = 1.2;
       for (let x = 0; x <= W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 640); ctx.stroke(); }
       for (let y = 0; y <= 640; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    } else {
-      // ピアノホールの鍵盤シルエット
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.08)';
-      for (let x = 40; x < W - 40; x += 52) {
-        ctx.fillRect(x, 530, 44, 110);
-      }
     }
     ctx.restore();
   }
 
   function isBrightStageBackdrop() {
-    // STAGE 1, 2, 3 の通常時は背景が明るいため濃紺の縁取りを使う
     return !isExtraMode && (stageIdx === 0 || stageIdx === 1 || stageIdx === 2);
   }
 
   function drawBulletOutlined(b, darkOutline) {
-    const outerColor = darkOutline ? '#0b1120' : '#ffffff';
-    const outerWidth = darkOutline ? 4.5 : 4.0;
+    const outerColor = darkOutline ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.85)';
+    const outerWidth = 1.3;
 
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(b.rot);
 
     if (b.shape === 'bar') {
-      // 外縁
+      ctx.fillStyle = b.color;
+      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
       ctx.lineWidth = outerWidth;
       ctx.strokeStyle = outerColor;
       ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      // 本体
-      ctx.fillStyle = b.color;
-      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      // 内側ハイライト
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(-b.w / 2 + 1.5, -b.h / 2 + 1.5, Math.max(2, b.w - 3), Math.max(2, b.h - 3));
     } else if (b.shape === 'pixel') {
+      ctx.fillStyle = b.color;
+      ctx.fillRect(-b.r, -b.r, b.r * 2, b.r * 2);
       ctx.lineWidth = outerWidth;
       ctx.strokeStyle = outerColor;
       ctx.strokeRect(-b.r, -b.r, b.r * 2, b.r * 2);
-      ctx.fillStyle = b.color;
-      ctx.fillRect(-b.r, -b.r, b.r * 2, b.r * 2);
     } else if (b.shape === 'ring') {
-      // リングは外輪・本体・内輪で二重縁取り
-      ctx.lineWidth = 6.5;
+      ctx.lineWidth = 4.2;
       ctx.strokeStyle = outerColor;
       ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
 
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.6;
       ctx.strokeStyle = b.color;
       ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
     } else {
-      // 外縁
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+
       ctx.lineWidth = outerWidth;
       ctx.strokeStyle = outerColor;
       ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.stroke();
 
-      // 本体
-      ctx.fillStyle = b.color;
-      ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
-
-      // 中心コア（視認性アップ）
-      ctx.fillStyle = 'rgba(255,255,255,0.72)';
-      ctx.beginPath(); ctx.arc(0, 0, b.r * 0.36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.beginPath(); ctx.arc(0, 0, b.r * 0.34, 0, Math.PI * 2); ctx.fill();
     }
 
     ctx.restore();
@@ -1452,14 +1858,18 @@
 
     const [bx, by] = STAGE_SPECS[stageIdx].boss;
     if (!stageState.cleared) {
-      ctx.save(); ctx.translate(bx, by);
-      const sc = 1 + stageState.bossPulse * 0.24; ctx.scale(sc, sc);
-      ctx.fillStyle = isExtraMode ? '#ef4444' : '#ffd166';
-      ctx.strokeStyle = '#0b1120';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      if (stageIdx === 4) {
+        drawFinalBossHero(bx, by, stageState.bossPulse, isExtraMode, time);
+      } else {
+        ctx.save(); ctx.translate(bx, by);
+        const sc = 1 + stageState.bossPulse * 0.24; ctx.scale(sc, sc);
+        ctx.fillStyle = isExtraMode ? '#ef4444' : '#ffd166';
+        ctx.strokeStyle = 'rgba(15,23,42,0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
     }
 
     for (const l of lasers) {
@@ -1477,13 +1887,13 @@
     ctx.textAlign = 'center';
     if (stageState.cleared) {
       ctx.font = '900 48px sans-serif';
-      ctx.strokeStyle = '#0b1120'; ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 4;
       ctx.strokeText('CLEAR!', W / 2, H / 2 - 92);
       ctx.fillStyle = '#ffd166'; ctx.fillText('CLEAR!', W / 2, H / 2 - 92);
       drawSpriteWarp(stageState.returnWarp.x, stageState.returnWarp.y, stageState.returnWarp.r, time, warpSprites.retHub, false, false);
     } else {
       ctx.font = '900 42px monospace';
-      ctx.strokeStyle = '#0b1120'; ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 3.5;
       ctx.strokeText(stageState.timer.toFixed(2), W / 2, 68);
       ctx.fillStyle = stageState.timer <= 5.0 ? '#ff4d6d' : '#fff';
       ctx.fillText(stageState.timer.toFixed(2), W / 2, 68);
