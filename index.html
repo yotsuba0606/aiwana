@@ -531,7 +531,7 @@
     ringFormed: false, ringBullets: [], ringCenterX: 460, ringCenterY: 430, ringAngle: 0,
     ringSprayTimer: 0, ringReleased: false,
     burstIdx: 0, burstTimer: 0, burstDone: false, burstEndTime: 0,
-    closeupPhase: 'idle', // idle | blackout_in | zoom | blackout_out | done
+    closeupPhase: 'idle',
     closeupPhaseTimer: 0,
     starBullets: [], starAngle: 0, starSprayTimer: 0, starSpeedScale: 1,
     lastAimTimer: 0, lastFireworkTimer: 0, lastCornerTimer: 0
@@ -825,14 +825,12 @@
   }
 
   function spawnDivideWall(px, py) {
-    // 縦線（上端→下端）
     for (let y = 30; y < H - 20; y += 26) {
       const b = addBullet(px, 28, 0, 0, 6.5, '#2563eb', '#93c5fd', 'circle', 13, 13, 0, 1, {
         divideWall: true, targetX: px, targetY: y, delayFrames: Math.floor(y / 38)
       });
       s5.divideBullets.push(b);
     }
-    // 横線（右端→左端）
     for (let x = W - 30; x > 28; x -= 26) {
       const b = addBullet(W - 28, py, 0, 0, 6.5, '#3b82f6', '#bfdbfe', 'circle', 13, 13, 0, 1, {
         divideWall: true, targetX: x, targetY: py, delayFrames: Math.floor((W - x) / 48)
@@ -882,7 +880,6 @@
     const t = stageState.elapsed;
     const [bx, by] = STAGE_SPECS[1].boss;
 
-    // 0.1s〜 キャラを囲う左回転サークル（大ジャンプでギリギリ当たらない程度）
     if (t >= 0.1 && !s5.cageSpawned) {
       s5.cageSpawned = true;
       s5.cageCenterX = Math.max(150, Math.min(W - 320, player.x));
@@ -901,7 +898,6 @@
       stageState.bossPulse = 0.8;
     }
 
-    // 1.0s〜8.0s 右上から乱射
     if (t >= 1.0 && t <= 8.0) {
       s5.topScatterTimer--;
       if (s5.topScatterTimer <= 0) {
@@ -921,7 +917,6 @@
       }
     }
 
-    // 8.0s〜 区画分断ギミック（0.5s間隔で3回）
     if (t >= 8.0 && !s5.divideDone) {
       if (s5.divideCount < 3) {
         s5.divideTimer--;
@@ -934,7 +929,6 @@
         }
       }
     }
-    // 分断終了1s後 → 拡散消滅 ＆ 反射弾6s（0.3s間隔）
     if (s5.divideEndTime > 0 && t >= s5.divideEndTime + 1.0 && !s5.divideReleased) {
       s5.divideReleased = true;
       for (const b of s5.divideBullets) {
@@ -972,7 +966,6 @@
       }
     }
 
-    // 〜27s 上から花火弾幕
     if (s5.reflectFrozen && t < 27.0) {
       s5.topFireworkTimer--;
       if (s5.topFireworkTimer <= 0) {
@@ -981,7 +974,6 @@
       }
     }
 
-    // 27s〜41s 反射弾離脱消滅 + 自機狙い(1.2s) + X座標落下＆Y座標十字花火(0.6s)
     if (t >= 27.0 && !s5.reflectReleased) {
       s5.reflectReleased = true;
       const frozenList = bullets.filter(b => b.frozen);
@@ -994,7 +986,7 @@
         for (let k = -1; k <= 1; k++) {
           addBullet(bx - 70, by - 20, Math.cos(ang + k * 0.08) * 7.8, Math.sin(ang + k * 0.08) * 7.8, 7, '#f59e0b', '#fff', 'needle');
         }
-        s5.aim27Timer = 72; // 1.2s
+        s5.aim27Timer = 72;
       }
       s5.firework27Timer--;
       if (s5.firework27Timer <= 0) {
@@ -1003,11 +995,10 @@
         addBullet(tx, 34, 0, 5.8, 10, '#f43f5e', '#fff', 'ring', 20, 20, 0, 1, {
           crossAtY: ty, crossSpeed: 5.5
         });
-        s5.firework27Timer = 36; // 0.6s
+        s5.firework27Timer = 36;
       }
     }
 
-    // 42s〜47s 3方向弾幕（左右は少し曲がり気味）
     if (t >= 42.0 && t <= 47.0) {
       s5.side3Timer--;
       if (s5.side3Timer <= 0) {
@@ -1024,7 +1015,6 @@
       }
     }
 
-    // 49s〜53s 演出（当たり判定なし）→ 53s本発射＆床崩壊
     if (t >= 49.0 && t < 53.0) {
       stageState.beamCharge = (t - 49.0) / 4.0;
       if (t - s5.beamChargedSoundAt >= 0.85) {
@@ -1054,7 +1044,6 @@
     }
     if (stageState.beamActive > 0) stageState.beamActive = Math.max(0, stageState.beamActive - 1 / 45);
 
-    // 54s〜62s 下からバージョンの花火弾幕
     if (t >= 54.0 && t <= 62.0) {
       s5.botFireworkTimer--;
       if (s5.botFireworkTimer <= 0) {
@@ -1067,7 +1056,6 @@
       }
     }
 
-    // 62.5s〜70s 空中床を囲む左回転リング＋四方乱射
     if (t >= 62.5 && !s5.ringFormed) {
       s5.ringFormed = true;
       buildStage5Ring(s5.ringCenterX, s5.ringCenterY, 32, 340, 210, '#38bdf8');
@@ -1090,7 +1078,6 @@
       s5.burstEndTime = t + 0.35;
     }
 
-    // ①〜⑧の6個塊自機狙い（0.5s間隔）
     if (s5.burstEndTime > 0 && t >= s5.burstEndTime && !s5.burstDone) {
       if (s5.burstIdx < 8) {
         s5.burstTimer--;
@@ -1108,10 +1095,7 @@
       }
     }
 
-    // 塊自機狙いの1s後〜 クローズアップ3周（ジャキン＋0.2s暗転＋2.0s乱射）
-    const burstFinishedAt = s5.burstDone ? (t - (s5.burstIdx * 0.5)) : -1;
-    if (s5.burstDone && s5.closeupPhase === 'idle' && burstFinishedAt >= 0) {
-      // 簡易タイマーで1.0s後に開始
+    if (s5.burstDone && s5.closeupPhase === 'idle') {
       s5.closeupPhase = 'pending';
       s5.closeupPhaseTimer = 60;
     }
@@ -1119,7 +1103,7 @@
       s5.closeupPhaseTimer--;
       if (s5.closeupPhaseTimer <= 0) {
         s5.closeupPhase = 'blackout_in';
-        s5.closeupPhaseTimer = 12; // 0.2s
+        s5.closeupPhaseTimer = 12;
         stageState.blackoutTimer = 12;
         bullets = []; lasers = [];
         audio.playJakin();
@@ -1132,15 +1116,15 @@
         stageState.closeupShootTimer = 0;
         player.x = W / 2; player.y = 640 - player.visualH / 2; player.vx = 0; player.vy = 0;
         s5.closeupPhase = 'zoom';
-        s5.closeupPhaseTimer = 120; // 2.0s
+        s5.closeupPhaseTimer = 120;
       }
     } else if (s5.closeupPhase === 'zoom') {
       s5.closeupPhaseTimer--;
       s5.closeupShootTimer--;
       if (s5.closeupShootTimer <= 0) {
         for (let k = 0; k < 5; k++) {
-          const x = 310 + k * 165 + (Math.random() - 0.5) * 40;
-          addBullet(x, 60, (Math.random() - 0.5) * 1.2, 8.6, 7, '#ff1e42', '#fff', 'needle');
+          const x = 330 + k * 155 + (Math.random() - 0.5) * 35;
+          addBullet(x, 120, (Math.random() - 0.5) * 1.1, 8.6, 7, '#ff1e42', '#fff', 'needle');
         }
         s5.closeupShootTimer = 8;
       }
@@ -1159,7 +1143,6 @@
       }
     }
 
-    // クローズアップ解除〜84s 星形弾幕が左回転しながら乱射（徐々に弾速上昇）
     if (s5.closeupPhase === 'done' && t <= 84.0) {
       s5.starSpeedScale = Math.min(2.3, 1 + ((t - 76) / 8) * 1.2);
       s5.starSprayTimer--;
@@ -1171,7 +1154,6 @@
       }
     }
 
-    // 84s〜100s LAST発狂
     if (t >= 84.0) {
       s5.lastAimTimer--;
       if (s5.lastAimTimer <= 0) {
@@ -1179,7 +1161,7 @@
         for (let k = -1; k <= 1; k++) {
           addBullet(bx - 60, by - 20, Math.cos(ang + k * 0.1) * 8.6, Math.sin(ang + k * 0.1) * 8.6, 7, '#ff2a55', '#fff', 'needle');
         }
-        s5.lastAimTimer = 90; // 1.5s
+        s5.lastAimTimer = 90;
       }
       s5.lastFireworkTimer--;
       if (s5.lastFireworkTimer <= 0) {
@@ -1222,13 +1204,17 @@
         sx = Math.max(36, Math.min(W - 36, sx + dx * spec.speed));
         svy = Math.min(11.5, svy + 0.46);
         sy += svy;
+        if (stageState.closeupActive && svy >= 0 && sy + 15 >= 640) {
+          sy = 640 - 15; svy = 0; sg = true; sj = 2;
+        }
         for (const pl of platforms) {
           if (pl.state === 'broken') continue;
+          if (stageState.closeupActive && pl.type === 'plat') continue;
           if (sx + 10 > pl.x && sx - 10 < pl.x + pl.w && sy + 15 > pl.y && sy - 15 < pl.y + pl.h && svy >= 0) {
             sy = pl.y - 15; svy = 0; sg = true; sj = 2;
           }
         }
-        if (stageState.floorDestroyed && sy > H - 28) pen += 60000;
+        if (!stageState.closeupActive && stageState.floorDestroyed && sy > H - 28) pen += 60000;
         for (const b of bullets) {
           if (b.holdUntilExpand) continue;
           const bx = b.x + b.vx * t, by = b.y + b.vy * t;
@@ -1295,6 +1281,11 @@
     const prevY = player.y;
     player.y += player.vy;
     player.grounded = false;
+
+    if (stageState.closeupActive && player.vy >= 0 && (prevY + hh) <= 646 && (player.y + hh) >= 640) {
+      player.y = 640 - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
+    }
+
     for (const p of platforms) {
       if (p.state === 'broken') continue;
       if (stageState.closeupActive && p.type === 'plat') continue;
@@ -1337,7 +1328,7 @@
       updateStage5Normal();
     }
 
-    if (stageState.floorDestroyed && player.alive && player.y > H + 12) {
+    if (!stageState.closeupActive && stageState.floorDestroyed && player.alive && player.y > H + 12) {
       killPlayer();
     }
 
@@ -1709,56 +1700,101 @@
       return;
     }
 
-    ctx.save();
     if (stageState.closeupActive) {
-      ctx.translate(W / 2, H / 2);
-      ctx.scale(1.48, 1.48);
-      ctx.translate(-W / 2, -620);
-    }
+      const winX = 270, winY = 120, winW = 740, winH = 510;
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, W, H);
 
-    drawStageBackdrop(time);
-    if (stageState.beatFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${stageState.beatFlash * 0.16})`; ctx.fillRect(0, 0, W, H); }
-    drawPlatforms();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(winX, winY, winW, winH);
+      ctx.clip();
 
-    // 49s〜53s 中央ビーム予兆＆53s本発射
-    if (stageState.beamCharge > 0) {
-      const bw = 3 + stageState.beamCharge * 74;
-      ctx.fillStyle = `rgba(250, 204, 21, ${0.25 + stageState.beamCharge * 0.55})`;
-      ctx.fillRect(W / 2 - bw / 2, 0, bw, H);
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.strokeRect(W / 2 - bw / 2, 0, bw, H);
-    }
-    if (stageState.beamActive > 0) {
-      const bw = 190 * stageState.beamActive;
-      ctx.fillStyle = `rgba(254, 240, 138, ${stageState.beamActive * 0.78})`;
-      ctx.fillRect(W / 2 - bw / 2, 0, bw, H);
-      ctx.fillStyle = `rgba(255, 255, 255, ${stageState.beamActive})`;
-      ctx.fillRect(W / 2 - bw * 0.22, 0, bw * 0.44, H);
-    }
+      const bg = ctx.createLinearGradient(0, winY, 0, winY + winH);
+      bg.addColorStop(0, '#0f172a');
+      bg.addColorStop(1, '#1e293b');
+      ctx.fillStyle = bg;
+      ctx.fillRect(winX, winY, winW, winH);
 
-    const [bx, by] = STAGE_SPECS[stageIdx].boss;
-    if (!stageState.cleared) {
-      if (stageIdx === 1) drawFinalBossHero(bx, by, stageState.bossPulse, time);
-      else {
-        ctx.save(); ctx.translate(bx, by);
-        const sc = 1 + stageState.bossPulse * 0.24; ctx.scale(sc, sc);
-        ctx.fillStyle = '#ffd166'; ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+      const scale = 1.35;
+      const groundScreenY = winY + winH - 54;
+      const toWinX = (x) => winX + winW / 2 + (x - W / 2) * scale;
+      const toWinY = (y) => groundScreenY + (y - 640) * scale;
+
+      ctx.fillStyle = '#2b2d42';
+      ctx.fillRect(winX, groundScreenY, winW, winY + winH - groundScreenY);
+      ctx.fillStyle = '#52b788';
+      ctx.fillRect(winX, groundScreenY, winW, 14);
+
+      for (const b of bullets) {
+        const bx = toWinX(b.x), by = toWinY(b.y);
+        if (bx < winX - 40 || bx > winX + winW + 40 || by < winY - 40 || by > winY + winH + 40) continue;
+        drawBulletOutlined({ ...b, x: bx, y: by, r: b.r * scale, w: b.w * scale, h: b.h * scale }, false);
+      }
+
+      if (player.alive) {
+        drawChar(toWinX(player.x), toWinY(player.y), settings.charIdx, player.facing, player.animFrame, false);
+      }
+
+      const vig = ctx.createRadialGradient(
+        winX + winW / 2, groundScreenY - 90, 90,
+        winX + winW / 2, groundScreenY - 90, winW * 0.62
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(0,0,0,0.62)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(winX, winY, winW, winH);
+
+      ctx.restore();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(winX, winY, winW, winH);
+    } else {
+      ctx.save();
+      drawStageBackdrop(time);
+      if (stageState.beatFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${stageState.beatFlash * 0.16})`; ctx.fillRect(0, 0, W, H); }
+      drawPlatforms();
+
+      if (stageState.beamCharge > 0) {
+        const bw = 3 + stageState.beamCharge * 74;
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.25 + stageState.beamCharge * 0.55})`;
+        ctx.fillRect(W / 2 - bw / 2, 0, bw, H);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+        ctx.strokeRect(W / 2 - bw / 2, 0, bw, H);
+      }
+      if (stageState.beamActive > 0) {
+        const bw = 190 * stageState.beamActive;
+        ctx.fillStyle = `rgba(254, 240, 138, ${stageState.beamActive * 0.78})`;
+        ctx.fillRect(W / 2 - bw / 2, 0, bw, H);
+        ctx.fillStyle = `rgba(255, 255, 255, ${stageState.beamActive})`;
+        ctx.fillRect(W / 2 - bw * 0.22, 0, bw * 0.44, H);
+      }
+
+      const [bx, by] = STAGE_SPECS[stageIdx].boss;
+      if (!stageState.cleared) {
+        if (stageIdx === 1) drawFinalBossHero(bx, by, stageState.bossPulse, time);
+        else {
+          ctx.save(); ctx.translate(bx, by);
+          const sc = 1 + stageState.bossPulse * 0.24; ctx.scale(sc, sc);
+          ctx.fillStyle = '#ffd166'; ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      } else if (stageState.defeatAnimTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, stageState.defeatAnimTimer / 95);
+        drawFinalBossHero(bx, by, 1.5, time * 4);
         ctx.restore();
       }
-    } else if (stageState.defeatAnimTimer > 0) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, stageState.defeatAnimTimer / 95);
-      drawFinalBossHero(bx, by, 1.5, time * 4);
+
+      const darkOutline = stageIdx === 0;
+      for (const b of bullets) drawBulletOutlined(b, darkOutline);
+
+      if (player.alive) drawChar(player.x, player.y, settings.charIdx, player.facing, player.animFrame, false);
       ctx.restore();
     }
-
-    const darkOutline = stageIdx === 0;
-    for (const b of bullets) drawBulletOutlined(b, darkOutline);
-
-    if (player.alive) drawChar(player.x, player.y, settings.charIdx, player.facing, player.animFrame, false);
-    ctx.restore();
 
     ctx.textAlign = 'center';
     if (stageState.cleared) {
