@@ -96,7 +96,7 @@
       <button class="btn" id="btn-continue" disabled>CONTINUE</button>
       <button class="btn" id="btn-character">CHARACTER</button>
     </div>
-    <div class="ver-label">Ver1.11 (Stage 5 Final Boss Edition)</div>
+    <div class="ver-label">Ver1.12 (Stage 5 Final Boss Edition)</div>
   </div>
 
   <div id="char-modal" class="modal-backdrop hidden">
@@ -231,6 +231,13 @@
   const DEV_PASS = '060612';
   const W = 1280, H = 720;
 
+  // クローズアップ枠（画面表示）とワールドX境界
+  const ZOOM_WIN = { x: 270, y: 120, w: 740, h: 510, scale: 1.35 };
+  const ZOOM_GROUND_Y = ZOOM_WIN.y + ZOOM_WIN.h - 54;
+  const ZOOM_WORLD_HALF_W = (ZOOM_WIN.w * 0.5) / ZOOM_WIN.scale;
+  const ZOOM_MIN_X = W * 0.5 - ZOOM_WORLD_HALF_W + 14;
+  const ZOOM_MAX_X = W * 0.5 + ZOOM_WORLD_HALF_W - 14;
+
   const BULLET_SIZE_SCALE = 1.5;
 
   const CHAR_SPECS = [
@@ -247,7 +254,6 @@
   let saveData = null;
   let settings = { touchVisible: 'auto', btnSide: 'standard', btnVpos: 'bottom', sound: 'on', showHitbox: false, charIdx: 0 };
   let devState = { unlocked: false, godMode: false, tasMode: false, unlockChains: false };
-  const isExtraMode = false;
 
   function loadStorage() {
     try {
@@ -511,7 +517,7 @@
     floorDestroyed: false,
     beamCharge: 0, beamActive: 0,
     blackoutTimer: 0,
-    closeupActive: false, closeupTimer: 0, closeupCycle: 0, closeupShootTimer: 0,
+    closeupActive: false, closeupTimer: 0, closeupCycle: 0, closeupShootTimer: 0, closeupFastTimer: 0,
     defeatAnimTimer: 0,
     returnWarp: { x: W / 2, y: H / 2, r: 42 }
   };
@@ -558,7 +564,8 @@
     stageState.floorDestroyed = false;
     stageState.beamCharge = 0; stageState.beamActive = 0;
     stageState.blackoutTimer = 0;
-    stageState.closeupActive = false; stageState.closeupTimer = 0; stageState.closeupCycle = 0; stageState.closeupShootTimer = 0;
+    stageState.closeupActive = false; stageState.closeupTimer = 0; stageState.closeupCycle = 0;
+    stageState.closeupShootTimer = 0; stageState.closeupFastTimer = 0;
     stageState.defeatAnimTimer = 0;
     rubble = [];
   }
@@ -1110,25 +1117,20 @@
       }
     }
 
+    // 修正1: ステージ変化の暗転前にあった余計な1個分の暗転（pending）を削除し、直接blackout_inへ遷移
     if (s5.burstDone && s5.closeupPhase === 'idle') {
-      s5.closeupPhase = 'pending';
-      s5.closeupPhaseTimer = 60;
-    }
-    if (s5.closeupPhase === 'pending') {
-      s5.closeupPhaseTimer--;
-      if (s5.closeupPhaseTimer <= 0) {
-        s5.closeupPhase = 'blackout_in';
-        s5.closeupPhaseTimer = 12;
-        stageState.blackoutTimer = 12;
-        bullets = []; lasers = [];
-        audio.playJakin();
-      }
+      s5.closeupPhase = 'blackout_in';
+      s5.closeupPhaseTimer = 12;
+      stageState.blackoutTimer = 12;
+      bullets = []; lasers = [];
+      audio.playJakin();
     } else if (s5.closeupPhase === 'blackout_in') {
       s5.closeupPhaseTimer--;
       if (s5.closeupPhaseTimer <= 0) {
         stageState.closeupActive = true;
         stageState.closeupCycle++;
         stageState.closeupShootTimer = 0;
+        stageState.closeupFastTimer = 0;
         player.x = W / 2; player.y = 640 - player.visualH / 2; player.vx = 0; player.vy = 0;
         s5.closeupPhase = 'zoom';
         s5.closeupPhaseTimer = 120;
@@ -1136,13 +1138,26 @@
     } else if (s5.closeupPhase === 'zoom') {
       s5.closeupPhaseTimer--;
       s5.closeupShootTimer--;
+      s5.closeupFastTimer--;
       if (s5.closeupShootTimer <= 0) {
         for (let k = 0; k < 5; k++) {
-          const x = 330 + k * 155 + (Math.random() - 0.5) * 110;
-          const sp = 7.2 + Math.random() * 4.2;
-          addBullet(x, 120, (Math.random() - 0.5) * 2.8, sp, 7, '#ff1e42', '#fff', 'needle');
+          const x = ZOOM_MIN_X + 35 + k * ((ZOOM_MAX_X - ZOOM_MIN_X - 70) / 4) + (Math.random() - 0.5) * 45;
+          const sp = 7.6 + Math.random() * 4.2;
+          addBullet(x, 280, (Math.random() - 0.5) * 2.4, sp, 7, '#ff1e42', '#fff', 'needle');
         }
         s5.closeupShootTimer = 8;
+      }
+      // 修正3: クローズアップ中に発射予定だった高速弾幕を追加
+      if (s5.closeupFastTimer <= 0) {
+        const fastSp = 13.5 + Math.random() * 3.5;
+        const aimAng = Math.atan2(player.y - 295, player.x - (W / 2));
+        for (let k = -1; k <= 1; k++) {
+          const a = aimAng + k * 0.16;
+          addBullet(W / 2 + k * 85, 290, Math.cos(a) * fastSp, Math.sin(a) * fastSp, 6.5, '#facc15', '#fff', 'diamond');
+        }
+        addBullet(ZOOM_MIN_X + 10, 420, 12.8, -1.6, 6.5, '#38bdf8', '#fff', 'circle');
+        addBullet(ZOOM_MAX_X - 10, 420, -12.8, -1.6, 6.5, '#f472b6', '#fff', 'circle');
+        s5.closeupFastTimer = 14;
       }
       if (s5.closeupPhaseTimer <= 0) {
         audio.playJakin();
@@ -1152,7 +1167,14 @@
           s5.closeupPhase = 'blackout_in';
           s5.closeupPhaseTimer = 12;
         } else {
+          // 修正4: 暗転3回終了後は空中床なしの地面ありステージへ復帰
           stageState.closeupActive = false;
+          stageState.floorDestroyed = false;
+          platforms.forEach(p => {
+            if (p.isGround) p.state = 'solid';
+            if (p.type === 'plat') p.state = 'broken';
+          });
+          player.x = W / 2; player.y = 640 - player.visualH / 2; player.vx = 0; player.vy = 0;
           s5.closeupPhase = 'done';
           buildStage5Star(W / 2, 235, 115, '#fbbf24');
         }
@@ -1225,7 +1247,7 @@
     return { x: 520, y: 520 };
   }
 
-  function predictBulletAt(b, t, state) {
+  function predictBulletAt(b, t) {
     if (b.holdUntilExpand) return { x: b.x, y: b.y, r: b.r };
     if (b.orbitMode === 'cage') {
       const a = b.cageAngle + b.cageSpeed * t;
@@ -1275,16 +1297,12 @@
     const spec = CHAR_SPECS[settings.charIdx] || CHAR_SPECS[0];
     const goal = pickTasGoal();
     const beamNoDamage = stageIdx === 1 && stageState.elapsed >= 49.0 && stageState.elapsed < 53.0;
+    const minX = stageState.closeupActive ? ZOOM_MIN_X : 38;
+    const maxX = stageState.closeupActive ? ZOOM_MAX_X : W - 38;
     const acts = [
-      [0, 0, 0],
-      [-1, 0, 0],
-      [1, 0, 0],
-      [0, 1, 0], // 大ジャンプ（長押し）
-      [-1, 1, 0],
-      [1, 1, 0],
-      [0, 1, 1], // 短ジャンプ
-      [-1, 1, 1],
-      [1, 1, 1]
+      [0, 0, 0], [-1, 0, 0], [1, 0, 0],
+      [0, 1, 0], [-1, 1, 0], [1, 1, 0],
+      [0, 1, 1], [-1, 1, 1], [1, 1, 1]
     ];
 
     let bestScore = -1e12;
@@ -1304,7 +1322,7 @@
 
       for (let t = 1; t <= 36; t++) {
         const prevY = sy;
-        sx = Math.max(38, Math.min(W - 38, sx + dx * spec.speed));
+        sx = Math.max(minX, Math.min(maxX, sx + dx * spec.speed));
         if (shortCut && t >= 4 && svy < -3.2) svy *= 0.62;
         svy = Math.min(11.5, svy + 0.46);
         sy += svy;
@@ -1346,7 +1364,7 @@
         }
       }
 
-      const wallPen = (sx < 85 || sx > W - 85) ? 450 : 0;
+      const wallPen = (sx < minX + 35 || sx > maxX - 35) ? 450 : 0;
       const goalDist = Math.hypot(sx - goal.x, sy - goal.y) * 0.55;
       const jumpCost = jmp ? (shortCut ? 4 : 10) : 0;
       const score = -pen - goalDist - wallPen - jumpCost + landedPlatBonus;
@@ -1417,12 +1435,21 @@
       }
     }
 
+    // 修正2: クローズアップ中は見える画面枠（左右・上端）から外に出られないように制限
+    if (stageState.closeupActive) {
+      player.x = Math.max(ZOOM_MIN_X, Math.min(ZOOM_MAX_X, player.x));
+    }
+
     const prevY = player.y;
     player.y += player.vy;
     player.grounded = false;
 
-    if (stageState.closeupActive && player.vy >= 0 && (prevY + hh) <= 646 && (player.y + hh) >= 640) {
-      player.y = 640 - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
+    if (stageState.closeupActive) {
+      const minWorldY = 640 - (ZOOM_GROUND_Y - ZOOM_WIN.y) / ZOOM_WIN.scale + hh;
+      if (player.y < minWorldY) { player.y = minWorldY; if (player.vy < 0) player.vy = 0; }
+      if (player.vy >= 0 && (prevY + hh) <= 646 && (player.y + hh) >= 640) {
+        player.y = 640 - hh; player.vy = 0; player.grounded = true; player.jumpsLeft = 2;
+      }
     }
 
     for (const p of platforms) {
@@ -1526,16 +1553,6 @@
             addBullet(b.x, b.y, Math.cos(ang) * sp, Math.sin(ang) * sp, 6.5, b.crossDiag ? '#fbbf24' : '#38bdf8', '#fff', 'diamond');
           }
           spawnParticles(b.x, b.y, b.crossDiag ? '#fbbf24' : '#38bdf8', 12, 5);
-          bullets.splice(i, 1);
-          continue;
-        }
-        if (b.splitAtY && b.y <= b.splitAtY) {
-          const base = b.splitBaseAngle || 0, sp = b.splitSpeed || 4.5, dirs = b.splitDirs || 8;
-          for (let k = 0; k < dirs; k++) {
-            const ang = base + (Math.PI * 2 / dirs) * k;
-            addBullet(b.x, b.y, Math.cos(ang) * sp, Math.sin(ang) * sp, 6.5, '#f472b6', '#fff', 'diamond');
-          }
-          spawnParticles(b.x, b.y, '#f472b6', 14, 5);
           bullets.splice(i, 1);
           continue;
         }
@@ -1842,7 +1859,7 @@
     }
 
     if (stageState.closeupActive) {
-      const winX = 270, winY = 120, winW = 740, winH = 510;
+      const { x: winX, y: winY, w: winW, h: winH, scale } = ZOOM_WIN;
       ctx.fillStyle = '#05070d';
       ctx.fillRect(0, 0, W, H);
 
@@ -1857,15 +1874,13 @@
       ctx.fillStyle = bg;
       ctx.fillRect(winX, winY, winW, winH);
 
-      const scale = 1.35;
-      const groundScreenY = winY + winH - 54;
       const toWinX = (x) => winX + winW / 2 + (x - W / 2) * scale;
-      const toWinY = (y) => groundScreenY + (y - 640) * scale;
+      const toWinY = (y) => ZOOM_GROUND_Y + (y - 640) * scale;
 
       ctx.fillStyle = '#2b2d42';
-      ctx.fillRect(winX, groundScreenY, winW, winY + winH - groundScreenY);
+      ctx.fillRect(winX, ZOOM_GROUND_Y, winW, winY + winH - ZOOM_GROUND_Y);
       ctx.fillStyle = '#52b788';
-      ctx.fillRect(winX, groundScreenY, winW, 14);
+      ctx.fillRect(winX, ZOOM_GROUND_Y, winW, 14);
 
       for (const b of bullets) {
         const bx = toWinX(b.x), by = toWinY(b.y);
@@ -1874,12 +1889,14 @@
       }
 
       if (player.alive) {
-        drawChar(toWinX(player.x), toWinY(player.y), settings.charIdx, player.facing, player.animFrame, false);
+        const px = Math.max(winX + 14, Math.min(winX + winW - 14, toWinX(player.x)));
+        const py = Math.max(winY + 18, Math.min(ZOOM_GROUND_Y - 15, toWinY(player.y)));
+        drawChar(px, py, settings.charIdx, player.facing, player.animFrame, false);
       }
 
       const vig = ctx.createRadialGradient(
-        winX + winW / 2, groundScreenY - 90, 90,
-        winX + winW / 2, groundScreenY - 90, winW * 0.62
+        winX + winW / 2, ZOOM_GROUND_Y - 90, 90,
+        winX + winW / 2, ZOOM_GROUND_Y - 90, winW * 0.62
       );
       vig.addColorStop(0, 'rgba(0,0,0,0)');
       vig.addColorStop(1, 'rgba(0,0,0,0.62)');
