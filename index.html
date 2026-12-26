@@ -528,7 +528,7 @@
     side3Timer: 0,
     beamChargedSoundAt: 0,
     botFireworkTimer: 0,
-    ringFormed: false, ringBullets: [], ringCenterX: 460, ringCenterY: 430, ringRx: 430, ringRy: 275, ringAngle: 0,
+    ringFormed: false, ringBullets: [], ringCenterX: 460, ringCenterY: 275, ringRx: 430, ringRy: 215, ringAngle: 0,
     ringSprayTimer: 0, ringReleased: false,
     burstIdx: 0, burstTimer: 0, burstDone: false, burstEndTime: 0,
     closeupPhase: 'idle',
@@ -549,7 +549,7 @@
     s5.side3Timer = 0;
     s5.beamChargedSoundAt = 0;
     s5.botFireworkTimer = 0;
-    s5.ringFormed = false; s5.ringBullets = []; s5.ringCenterX = 460; s5.ringCenterY = 430; s5.ringRx = 430; s5.ringRy = 275; s5.ringAngle = 0;
+    s5.ringFormed = false; s5.ringBullets = []; s5.ringCenterX = 460; s5.ringCenterY = 275; s5.ringRx = 430; s5.ringRy = 215; s5.ringAngle = 0;
     s5.ringSprayTimer = 0; s5.ringReleased = false;
     s5.burstIdx = 0; s5.burstTimer = 0; s5.burstDone = false; s5.burstEndTime = 0;
     s5.closeupPhase = 'idle'; s5.closeupPhaseTimer = 0;
@@ -921,7 +921,6 @@
       const anyTopLeft = bullets.some(b => b.y < 140 && b.x > W * 0.55);
       if (!anyTopLeft || t >= 9.6) {
         s5.cageReleased = true;
-        // 修正1〜5手直し: A方式（中心から外側へ放射状に広がる）
         releaseBulletGroup(s5.cageBullets, 7.6, { radialOutward: true, centerX: s5.cageCenterX, centerY: s5.cageCenterY });
         s5.cageReleaseAt = t;
       }
@@ -954,7 +953,6 @@
       s5.reflectTimer = 0;
     }
 
-    // 修正1〜5手直し: 反射弾の速度を少しだけ引き上げ
     if (s5.reflectStarted && !s5.reflectFrozen) {
       s5.reflectTimer += 1 / 60;
       if (s5.reflectTimer <= 6.0) {
@@ -1010,7 +1008,6 @@
       }
     }
 
-    // 修正6: 3方向弾幕をランダム位置＆やや低速化
     if (t >= 42.0 && t <= 47.0) {
       s5.side3Timer--;
       if (s5.side3Timer <= 0) {
@@ -1059,21 +1056,19 @@
     }
     if (stageState.beamActive > 0) stageState.beamActive = Math.max(0, stageState.beamActive - 1 / 45);
 
-    // 修正8: 床抜け後の下から花火は発生から0.5秒（30f）後に分裂、間隔短縮（14f）・量2倍
     if (t >= 54.0 && t <= 62.0) {
       s5.botFireworkTimer--;
       if (s5.botFireworkTimer <= 0) {
         for (let k = 0; k < 2; k++) {
           const x = 120 + Math.random() * (W - 240);
           addBullet(x, H - 24, (Math.random() - 0.5) * 1.8, -6.2, 12, '#a855f7', '#fff', 'ring', 24, 24, 0, 1, {
-            splitAtAge: 30, splitBaseAngle: Math.random() * Math.PI * 2, splitSpeed: 4.5, splitDirs: 8
+            splitAtAge: 18, splitBaseAngle: Math.random() * Math.PI * 2, splitSpeed: 4.5, splitDirs: 8
           });
         }
         s5.botFireworkTimer = 14;
       }
     }
 
-    // 修正9: 楕円リングをもう一回り大きくし、乱射は内側（リング中心）へ撃つ
     if (t >= 62.5 && !s5.ringFormed) {
       s5.ringFormed = true;
       buildStage5Ring(s5.ringCenterX, s5.ringCenterY, 36, s5.ringRx, s5.ringRy, '#38bdf8');
@@ -1207,46 +1202,167 @@
     if (idx === 0 || idx === 1) return;
   }
 
+  function pickTasGoal() {
+    if (stageState.closeupActive) return { x: W / 2, y: 615 };
+    const plats = platforms.filter(p => p.state !== 'broken' && p.type === 'plat');
+    if (stageState.floorDestroyed && plats.length > 0) {
+      let best = plats[0], bestScore = 1e9;
+      for (const pl of plats) {
+        const cx = pl.x + pl.w * 0.5;
+        const cy = pl.y - 16;
+        let threat = 0;
+        for (const b of bullets) {
+          if (b.holdUntilExpand) continue;
+          const d = Math.hypot(cx - b.x, cy - b.y);
+          if (d < 160) threat += (160 - d) * 3;
+        }
+        const dist = Math.hypot(player.x - cx, player.y - cy) * 0.4;
+        const score = threat + dist - (pl.y < 360 ? 45 : 0);
+        if (score < bestScore) { bestScore = score; best = pl; }
+      }
+      return { x: best.x + best.w * 0.5, y: best.y - 16 };
+    }
+    return { x: 520, y: 520 };
+  }
+
+  function predictBulletAt(b, t, state) {
+    if (b.holdUntilExpand) return { x: b.x, y: b.y, r: b.r };
+    if (b.orbitMode === 'cage') {
+      const a = b.cageAngle + b.cageSpeed * t;
+      return { x: s5.cageCenterX + Math.cos(a) * s5.cageRadius, y: s5.cageCenterY + Math.sin(a) * s5.cageRadius, r: b.r };
+    }
+    if (b.orbitMode === 'ring') {
+      const a = b.orbitAngle + b.orbitSpeed * t;
+      return { x: b.orbitCx + Math.cos(a) * b.orbitRx, y: b.orbitCy + Math.sin(a) * b.orbitRy, r: b.r };
+    }
+    if (b.orbitMode === 'star') {
+      const a = b.starBaseAng + s5.starAngle + b.starSpeed * t;
+      return { x: b.starCx + Math.cos(a) * b.starDist, y: b.starCy + Math.sin(a) * b.starDist, r: b.r };
+    }
+    if (b.divideWall) {
+      const lr = b.lerpRate || 0.08;
+      const eff = Math.max(0, t - Math.max(0, (b.delayFrames || 0) - b.age));
+      const factor = 1 - Math.pow(1 - lr, eff);
+      return { x: b.x + (b.targetX - b.x) * factor, y: b.y + (b.targetY - b.y) * factor, r: b.r };
+    }
+
+    let vx = b.vx, vy = b.vy;
+    let x = b.x, y = b.y;
+    const steps = Math.min(t, 12);
+    for (let s = 1; s <= steps; s++) {
+      if (b.accel && b.accel !== 1) { vx *= b.accel; vy *= b.accel; }
+      x += vx + (b.wave ? Math.cos((b.age + s) * 0.09) * b.wave : 0);
+      y += vy;
+      if (b.reflect && (b.bouncesLeft || 0) > 0) {
+        if (x < 30 || x > W - 30) { vx *= -1; x = Math.max(30, Math.min(W - 30, x)); }
+        if (y < 30 || y > 632) { vy *= -1; y = Math.max(30, Math.min(632, y)); }
+      }
+    }
+    if (t > steps) {
+      x += vx * (t - steps);
+      y += vy * (t - steps);
+    }
+    let extraR = 0;
+    if (b.splitAtAge && b.age + t >= b.splitAtAge - 4) extraR = 32;
+    if (b.crossAtY && Math.abs(y - b.crossAtY) < 42) extraR = 36;
+    return { x, y, r: b.r + extraR };
+  }
+
   function computeTasInput() {
     if (gameState.scene !== 'STAGE' || !player.alive || stageState.cleared) {
-      return { moveLeft: false, moveRight: false, wantJump: false };
+      return { moveLeft: false, moveRight: false, wantJump: false, holdJump: false };
     }
     const spec = CHAR_SPECS[settings.charIdx] || CHAR_SPECS[0];
-    const goalX = stageState.closeupActive ? W / 2 : 520, goalY = 520;
-    const acts = [[0,0,0],[-1,0,0],[1,0,0],[0,0,1],[-1,0,1],[1,0,1]];
-    let bestScore = -1e9, bestAct = acts[0];
-    for (const [dx, _, jmp] of acts) {
+    const goal = pickTasGoal();
+    const beamNoDamage = stageIdx === 1 && stageState.elapsed >= 49.0 && stageState.elapsed < 53.0;
+    const acts = [
+      [0, 0, 0],
+      [-1, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0], // 大ジャンプ（長押し）
+      [-1, 1, 0],
+      [1, 1, 0],
+      [0, 1, 1], // 短ジャンプ
+      [-1, 1, 1],
+      [1, 1, 1]
+    ];
+
+    let bestScore = -1e12;
+    let bestAct = acts[0];
+
+    for (const [dx, jmp, shortCut] of acts) {
       if (jmp && !player.grounded && player.jumpsLeft <= 0) continue;
-      let sx = player.x, sy = player.y, svy = player.vy, sg = player.grounded, sj = player.jumpsLeft, pen = 0;
+
+      let sx = player.x, sy = player.y, svy = player.vy;
+      let sg = player.grounded, sj = player.jumpsLeft;
+      let pen = 0, landedPlatBonus = 0;
+
       if (jmp) {
         if (sg) { svy = -spec.jump1; sg = false; sj = 1; }
         else if (sj > 0) { svy = -spec.jump2; sj--; }
       }
-      for (let t = 1; t <= 24; t++) {
-        sx = Math.max(36, Math.min(W - 36, sx + dx * spec.speed));
+
+      for (let t = 1; t <= 36; t++) {
+        const prevY = sy;
+        sx = Math.max(38, Math.min(W - 38, sx + dx * spec.speed));
+        if (shortCut && t >= 4 && svy < -3.2) svy *= 0.62;
         svy = Math.min(11.5, svy + 0.46);
         sy += svy;
-        if (stageState.closeupActive && svy >= 0 && sy + 15 >= 640) {
+
+        if (stageState.closeupActive && svy >= 0 && prevY + 15 <= 646 && sy + 15 >= 640) {
           sy = 640 - 15; svy = 0; sg = true; sj = 2;
         }
+
         for (const pl of platforms) {
           if (pl.state === 'broken') continue;
           if (stageState.closeupActive && pl.type === 'plat') continue;
-          if (sx + 10 > pl.x && sx - 10 < pl.x + pl.w && sy + 15 > pl.y && sy - 15 < pl.y + pl.h && svy >= 0) {
-            sy = pl.y - 15; svy = 0; sg = true; sj = 2;
+          if (!(sx + 10 > pl.x && sx - 10 < pl.x + pl.w)) continue;
+          if (pl.type === 'plat' || pl.type === 'mtn_plat') {
+            if (svy >= 0 && prevY + 15 <= pl.y + 6 && sy + 15 >= pl.y) {
+              sy = pl.y - 15; svy = 0; sg = true; sj = 2;
+              if (stageState.floorDestroyed) landedPlatBonus += 180;
+            }
+          } else if (pl.type === 'ground') {
+            if (svy >= 0 && prevY + 15 <= pl.y + 10 && sy + 15 >= pl.y) {
+              sy = pl.y - 15; svy = 0; sg = true; sj = 2;
+            }
           }
         }
-        if (!stageState.closeupActive && stageState.floorDestroyed && sy > H - 28) pen += 60000;
-        for (const b of bullets) {
-          if (b.holdUntilExpand) continue;
-          const bx = b.x + b.vx * t, by = b.y + b.vy * t;
-          if (Math.hypot(sx - bx, sy - by) - (player.hitRadius + b.r * 0.8 + 10) < 0) pen += 30000 / t;
+
+        if (!stageState.closeupActive && stageState.floorDestroyed && sy > H - 24) {
+          pen += 500000 / Math.max(1, t * 0.4);
+        }
+
+        if (!beamNoDamage) {
+          for (let bi = 0; bi < bullets.length; bi++) {
+            const b = bullets[bi];
+            const pb = predictBulletAt(b, t);
+            const dist = Math.hypot(sx - pb.x, sy - pb.y);
+            const dangerR = player.hitRadius + pb.r * 0.85 + 14;
+            if (dist < dangerR) {
+              pen += (90000 * (dangerR - dist) / dangerR) / (1 + t * 0.12);
+            }
+          }
         }
       }
-      const sc = -pen - Math.hypot(sx - goalX, sy - goalY) * 0.35 - (jmp ? 5 : 0);
-      if (sc > bestScore) { bestScore = sc; bestAct = [dx, 0, jmp]; }
+
+      const wallPen = (sx < 85 || sx > W - 85) ? 450 : 0;
+      const goalDist = Math.hypot(sx - goal.x, sy - goal.y) * 0.55;
+      const jumpCost = jmp ? (shortCut ? 4 : 10) : 0;
+      const score = -pen - goalDist - wallPen - jumpCost + landedPlatBonus;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestAct = [dx, jmp, shortCut];
+      }
     }
-    return { moveLeft: bestAct[0] < 0, moveRight: bestAct[0] > 0, wantJump: !!bestAct[2] };
+
+    return {
+      moveLeft: bestAct[0] < 0,
+      moveRight: bestAct[0] > 0,
+      wantJump: bestAct[1] === 1,
+      holdJump: bestAct[1] === 1 && bestAct[2] === 0
+    };
   }
 
   function updatePlayer() {
@@ -1274,7 +1390,8 @@
     if (devState.tasMode && gameState.scene === 'STAGE') {
       const tas = computeTasInput();
       moveL = tas.moveLeft; moveR = tas.moveRight;
-      if (tas.wantJump) { jumpTrig = true; jumpHold = true; }
+      if (tas.wantJump) { jumpTrig = true; jumpHold = tas.holdJump; }
+      else jumpHold = false;
     }
 
     if (moveL && !moveR) { player.vx = -spec.speed; player.facing = -1; player.animFrame += 0.25; }
@@ -1350,7 +1467,6 @@
       updateStage5Normal();
     }
 
-    // 修正7: 床抜け後の落下死は開発者モードの無敵でも無効化しない
     if (!stageState.closeupActive && stageState.floorDestroyed && player.alive && player.y > H + 12) {
       killPlayer(true);
     }
@@ -1865,7 +1981,7 @@
 
     const time = nowMs / 1000;
     ctx.save();
-    if (gameState.shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+    if (gameState.shakeTimer > 0) ctx.translate(0, (Math.random() - 0.5) * 7);
     if (gameState.scene === 'HUB') drawHub(time);
     else if (gameState.scene === 'STAGE') drawStage(time);
     else { ctx.fillStyle = '#0b0d14'; ctx.fillRect(0, 0, W, H); }
