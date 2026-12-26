@@ -528,7 +528,7 @@
     side3Timer: 0,
     beamChargedSoundAt: 0,
     botFireworkTimer: 0,
-    ringFormed: false, ringBullets: [], ringCenterX: 460, ringCenterY: 430, ringAngle: 0,
+    ringFormed: false, ringBullets: [], ringCenterX: 460, ringCenterY: 430, ringRx: 430, ringRy: 275, ringAngle: 0,
     ringSprayTimer: 0, ringReleased: false,
     burstIdx: 0, burstTimer: 0, burstDone: false, burstEndTime: 0,
     closeupPhase: 'idle',
@@ -549,7 +549,7 @@
     s5.side3Timer = 0;
     s5.beamChargedSoundAt = 0;
     s5.botFireworkTimer = 0;
-    s5.ringFormed = false; s5.ringBullets = []; s5.ringCenterX = 460; s5.ringCenterY = 430; s5.ringAngle = 0;
+    s5.ringFormed = false; s5.ringBullets = []; s5.ringCenterX = 460; s5.ringCenterY = 430; s5.ringRx = 430; s5.ringRy = 275; s5.ringAngle = 0;
     s5.ringSprayTimer = 0; s5.ringReleased = false;
     s5.burstIdx = 0; s5.burstTimer = 0; s5.burstDone = false; s5.burstEndTime = 0;
     s5.closeupPhase = 'idle'; s5.closeupPhaseTimer = 0;
@@ -610,8 +610,8 @@
     }
   }
 
-  function killPlayer() {
-    if (!player.alive || devState.godMode) return;
+  function killPlayer(ignoreGodMode = false) {
+    if (!player.alive || (!ignoreGodMode && devState.godMode)) return;
     player.alive = false;
     audio.playDeath(); audio.playGameOverBGM();
     gameState.shakeTimer = 18; gameState.flashAlpha = 0.65;
@@ -717,7 +717,7 @@
       const x = margin + Math.random() * (W - margin * 2);
       const off = (rotOffset + i * 0.42) % (Math.PI * 2);
       addBullet(x, 36, (Math.random() - 0.5) * 0.5, speed, 13, '#7c3aed', '#e0f2fe', 'ring', 26, 26, 0, 1, {
-        splitAtAge: 30, splitBaseAngle: off, splitSpeed: extraOpts.splitSpeed || 4.1, splitDirs: extraOpts.splitDirs || 6
+        splitAtAge: extraOpts.splitAtAge || 30, splitBaseAngle: off, splitSpeed: extraOpts.splitSpeed || 4.1, splitDirs: extraOpts.splitDirs || 6
       });
     }
   }
@@ -812,11 +812,18 @@
     }
   }
 
-  function releaseBulletGroup(arr, speed = 13) {
+  function releaseBulletGroup(arr, speed = 13, opts = {}) {
+    const cx = opts.centerX ?? (W / 2);
+    const cy = opts.centerY ?? (H / 2);
     const oppAngle = Math.atan2(player.y - H / 2, player.x - W / 2) + Math.PI;
     for (const b of arr) {
       if (!bullets.includes(b)) continue;
-      const ang = oppAngle + (Math.random() - 0.5) * 0.28;
+      let ang;
+      if (opts.radialOutward) {
+        ang = Math.atan2(b.y - cy, b.x - cx) + (Math.random() - 0.5) * 0.14;
+      } else {
+        ang = oppAngle + (Math.random() - 0.5) * 0.28;
+      }
       b.orbitMode = null; b.frozen = false; b.reflect = false;
       b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
       b.fadeOnLeave = true;
@@ -880,7 +887,6 @@
     const t = stageState.elapsed;
     const [bx, by] = STAGE_SPECS[1].boss;
 
-    // 修正1: 最初の左回転サークルを大きく（図のように左下〜足場下段にかかるサイズ）
     if (t >= 0.1 && !s5.cageSpawned) {
       s5.cageSpawned = true;
       s5.cageCenterX = 255;
@@ -900,7 +906,6 @@
       stageState.bossPulse = 0.8;
     }
 
-    // 修正2: 直後の乱射弾のランダム拡散・弾速幅を広く
     if (t >= 1.0 && t <= 8.0) {
       s5.topScatterTimer--;
       if (s5.topScatterTimer <= 0) {
@@ -916,12 +921,12 @@
       const anyTopLeft = bullets.some(b => b.y < 140 && b.x > W * 0.55);
       if (!anyTopLeft || t >= 9.6) {
         s5.cageReleased = true;
-        releaseBulletGroup(s5.cageBullets, 14.5);
+        // 修正1〜5手直し: A方式（中心から外側へ放射状に広がる）
+        releaseBulletGroup(s5.cageBullets, 7.6, { radialOutward: true, centerX: s5.cageCenterX, centerY: s5.cageCenterY });
         s5.cageReleaseAt = t;
       }
     }
 
-    // 修正3: 青い区画分断弾を、囲み弾幕離脱・直前乱射消滅直後に合わせ、速度もゆっくりに
     if (s5.cageReleaseAt > 0 && t >= s5.cageReleaseAt + 0.35 && !s5.divideDone) {
       if (s5.divideCount < 3) {
         s5.divideTimer--;
@@ -949,14 +954,14 @@
       s5.reflectTimer = 0;
     }
 
-    // 修正4: 反射弾をかなりゆっくりに
+    // 修正1〜5手直し: 反射弾の速度を少しだけ引き上げ
     if (s5.reflectStarted && !s5.reflectFrozen) {
       s5.reflectTimer += 1 / 60;
       if (s5.reflectTimer <= 6.0) {
         if (Math.floor((s5.reflectTimer - 1 / 60) / 0.3) !== Math.floor(s5.reflectTimer / 0.3)) {
           for (let k = 0; k < 7; k++) {
             const ang = Math.random() * Math.PI * 2;
-            const sp = 1.65 + Math.random() * 0.95;
+            const sp = 2.35 + Math.random() * 1.1;
             addBullet(bx - 60, by - 30, Math.cos(ang) * sp, Math.sin(ang) * sp, 7, '#38bdf8', '#fff', 'circle', 14, 14, 0, 1, {
               reflect: true, bouncesLeft: 6, freezeGroup: true
             });
@@ -972,7 +977,6 @@
       }
     }
 
-    // 修正4: その後の花火弾は量を2倍に
     if (s5.reflectFrozen && t < 27.0) {
       s5.topFireworkTimer--;
       if (s5.topFireworkTimer <= 0) {
@@ -981,7 +985,6 @@
       }
     }
 
-    // 修正5: 27s〜41sのボス自機狙いは1個、花火は十字と斜めを交互に
     if (t >= 27.0 && !s5.reflectReleased) {
       s5.reflectReleased = true;
       const frozenList = bullets.filter(b => b.frozen);
@@ -1007,22 +1010,23 @@
       }
     }
 
-    // 修正2: 3方向弾幕のランダム幅を拡張
+    // 修正6: 3方向弾幕をランダム位置＆やや低速化
     if (t >= 42.0 && t <= 47.0) {
       s5.side3Timer--;
       if (s5.side3Timer <= 0) {
         for (let i = 0; i < 4; i++) {
-          const x = 140 + i * 310 + (Math.random() - 0.5) * 140;
-          const sp = 3.8 + Math.random() * 3.6;
+          const x = 90 + Math.random() * (W - 180);
+          const sp = 2.8 + Math.random() * 2.2;
           addBullet(x, 34, (Math.random() - 0.5) * 1.4, sp, 7, '#fbbf24', '#fff', 'diamond');
         }
         for (let i = 0; i < 3; i++) {
-          const y = 230 + i * 145 + (Math.random() - 0.5) * 50;
-          const sp = 3.8 + Math.random() * 3.4;
-          addBullet(34, y, sp, (Math.random() - 0.5) * 1.2, 7, '#38bdf8', '#fff', 'circle', 14, 14, 1.1 + Math.random() * 1.2);
-          addBullet(W - 34, y + 40, -sp, (Math.random() - 0.5) * 1.2, 7, '#f472b6', '#fff', 'circle', 14, 14, -(1.1 + Math.random() * 1.2));
+          const y = 140 + Math.random() * 440;
+          const sp = 2.8 + Math.random() * 2.0;
+          addBullet(34, y, sp, (Math.random() - 0.5) * 1.2, 7, '#38bdf8', '#fff', 'circle', 14, 14, 1.0 + Math.random() * 1.0);
+          const yR = 140 + Math.random() * 440;
+          addBullet(W - 34, yR, -sp, (Math.random() - 0.5) * 1.2, 7, '#f472b6', '#fff', 'circle', 14, 14, -(1.0 + Math.random() * 1.0));
         }
-        s5.side3Timer = 15;
+        s5.side3Timer = 17;
       }
     }
 
@@ -1055,32 +1059,35 @@
     }
     if (stageState.beamActive > 0) stageState.beamActive = Math.max(0, stageState.beamActive - 1 / 45);
 
+    // 修正8: 床抜け後の下から花火は発生から0.5秒（30f）後に分裂、間隔短縮（14f）・量2倍
     if (t >= 54.0 && t <= 62.0) {
       s5.botFireworkTimer--;
       if (s5.botFireworkTimer <= 0) {
-        const x = 140 + Math.random() * (W - 280);
-        const targetY = 230 + Math.random() * 240;
-        addBullet(x, H - 24, (Math.random() - 0.5) * 1.6, -5.6, 12, '#a855f7', '#fff', 'ring', 24, 24, 0, 1, {
-          splitAtY: targetY, splitBaseAngle: Math.random() * Math.PI * 2, splitSpeed: 4.5, splitDirs: 8
-        });
-        s5.botFireworkTimer = 28;
+        for (let k = 0; k < 2; k++) {
+          const x = 120 + Math.random() * (W - 240);
+          addBullet(x, H - 24, (Math.random() - 0.5) * 1.8, -6.2, 12, '#a855f7', '#fff', 'ring', 24, 24, 0, 1, {
+            splitAtAge: 30, splitBaseAngle: Math.random() * Math.PI * 2, splitSpeed: 4.5, splitDirs: 8
+          });
+        }
+        s5.botFireworkTimer = 14;
       }
     }
 
+    // 修正9: 楕円リングをもう一回り大きくし、乱射は内側（リング中心）へ撃つ
     if (t >= 62.5 && !s5.ringFormed) {
       s5.ringFormed = true;
-      buildStage5Ring(s5.ringCenterX, s5.ringCenterY, 32, 340, 210, '#38bdf8');
+      buildStage5Ring(s5.ringCenterX, s5.ringCenterY, 36, s5.ringRx, s5.ringRy, '#38bdf8');
     }
-    // 修正2: リング四方乱射のランダム幅を拡張
     if (s5.ringFormed && t <= 70.0 && !s5.ringReleased) {
       s5.ringSprayTimer--;
       if (s5.ringSprayTimer <= 0) {
         for (let k = 0; k < 4; k++) {
-          const ang = s5.ringAngle + (Math.PI / 2) * k + (Math.random() - 0.5) * 0.65;
-          const sx = s5.ringCenterX + Math.cos(ang) * 340;
-          const sy = s5.ringCenterY + Math.sin(ang) * 210;
-          const sp = 3.6 + Math.random() * 4.2;
-          addBullet(sx, sy, Math.cos(ang) * sp, Math.sin(ang) * sp, 6.5, '#facc15', '#fff', 'diamond');
+          const ang = s5.ringAngle + (Math.PI / 2) * k + (Math.random() - 0.5) * 0.45;
+          const sx = s5.ringCenterX + Math.cos(ang) * s5.ringRx;
+          const sy = s5.ringCenterY + Math.sin(ang) * s5.ringRy;
+          const inwardAng = Math.atan2(s5.ringCenterY - sy, s5.ringCenterX - sx) + (Math.random() - 0.5) * 0.35;
+          const sp = 3.8 + Math.random() * 3.6;
+          addBullet(sx, sy, Math.cos(inwardAng) * sp, Math.sin(inwardAng) * sp, 6.5, '#facc15', '#fff', 'diamond');
         }
         s5.ringSprayTimer = 14;
       }
@@ -1343,8 +1350,9 @@
       updateStage5Normal();
     }
 
+    // 修正7: 床抜け後の落下死は開発者モードの無敵でも無効化しない
     if (!stageState.closeupActive && stageState.floorDestroyed && player.alive && player.y > H + 12) {
-      killPlayer();
+      killPlayer(true);
     }
 
     for (let i = rubble.length - 1; i >= 0; i--) {
