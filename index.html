@@ -86,7 +86,6 @@
     cursor: pointer;
     pointer-events: auto;
   }
-  /* 画面を邪魔しない極薄透明デザイン */
   .touch-btn {
     background: rgba(130, 140, 160, 0.09);
     border: 1.5px solid rgba(130, 140, 160, 0.28);
@@ -318,18 +317,20 @@
   const DEV_PASSWORD = '060612';
 
   // =========================================================
-  // サウンドエンジン (弾幕タイムライン完全連動BGM + SE)
+  // サウンドエンジン (迫力連動ダイナミックBGM + SE / 音量アップ版)
   // =========================================================
   let audioCtx = null;
   let masterGain = null;
+  let noiseBuffer = null;
   let isMuted = false;
   let useExternalBgm = false;
   let lastBgmStep = -1;
 
+  const BGM_VOLUME = 0.62;
   const externalBgm = new Audio('bgm.mp3');
   externalBgm.preload = 'auto';
   externalBgm.loop = false;
-  externalBgm.volume = 0.48;
+  externalBgm.volume = 0.65;
   externalBgm.addEventListener('canplaythrough', () => { useExternalBgm = true; });
   externalBgm.addEventListener('error', () => { useExternalBgm = false; });
 
@@ -339,8 +340,14 @@
       if (!AC) return;
       audioCtx = new AC();
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = isMuted ? 0 : 0.42;
+      masterGain.gain.value = isMuted ? 0 : BGM_VOLUME;
       masterGain.connect(audioCtx.destination);
+
+      // スネア・ハイハット用の短いホワイトノイズバッファ
+      const len = Math.floor(audioCtx.sampleRate * 0.14);
+      noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
     if (audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume().catch(() => {});
@@ -358,7 +365,7 @@
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
     }
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.012);
+    g.gain.linearRampToValueAtTime(vol, now + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(g);
     g.connect(masterGain);
@@ -366,66 +373,84 @@
     osc.stop(now + dur + 0.02);
   }
 
-  function playTickDrum(accent) {
+  function playDrum(kind, vol = 0.14) {
     if (isMuted || !audioCtx || !masterGain) return;
     const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(accent ? 145 : 220, now);
-    osc.frequency.exponentialRampToValueAtTime(accent ? 42 : 90, now + 0.06);
-    g.gain.setValueAtTime(accent ? 0.12 : 0.045, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
-    osc.connect(g);
-    g.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + 0.07);
+    if (kind === 'kick') {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(155, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.10);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    } else if (noiseBuffer) {
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = kind === 'hat' ? 'highpass' : 'bandpass';
+      filter.frequency.value = kind === 'hat' ? 6500 : 1800;
+      const g = audioCtx.createGain();
+      const dur = kind === 'hat' ? 0.035 : 0.095;
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(masterGain);
+      src.start(now);
+      src.stop(now + dur + 0.01);
+    }
   }
 
   function playSE(kind) {
     ensureAudio();
     if (isMuted || !audioCtx) return;
     if (kind === 'jump1') {
-      playTone(340, 620, 0.085, 'triangle', 0.12);
+      playTone(340, 620, 0.085, 'triangle', 0.13);
     } else if (kind === 'jump2') {
-      playTone(480, 880, 0.085, 'triangle', 0.12);
+      playTone(480, 880, 0.085, 'triangle', 0.13);
     } else if (kind === 'firework') {
-      playTone(540, 310, 0.08, 'sine', 0.07);
+      playTone(540, 310, 0.08, 'sine', 0.08);
     } else if (kind === 'aim') {
-      playTone(680, 440, 0.07, 'triangle', 0.065);
+      playTone(680, 440, 0.07, 'triangle', 0.075);
     } else if (kind === 'peel') {
-      playTone(440, 660, 0.12, 'sine', 0.07);
+      playTone(440, 660, 0.12, 'sine', 0.08);
     } else if (kind === 'dark') {
-      playTone(220, 68, 0.55, 'sine', 0.14);
+      playTone(220, 60, 0.65, 'sine', 0.18);
     } else if (kind === 'death') {
-      playTone(320, 55, 0.34, 'sawtooth', 0.16);
-      playTone(190, 45, 0.38, 'triangle', 0.14, 0.03);
+      playTone(320, 55, 0.34, 'sawtooth', 0.18);
+      playTone(190, 45, 0.38, 'triangle', 0.15, 0.03);
     } else if (kind === 'victory') {
       const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((f, i) => playTone(f, f, 0.38, 'triangle', 0.15, i * 0.09));
+      notes.forEach((f, i) => playTone(f, f, 0.42, 'triangle', 0.18, i * 0.09));
     } else if (kind === 'clear') {
       const notes = [587.33, 739.99, 880, 1174.66];
-      notes.forEach((f, i) => playTone(f, f, 0.45, 'triangle', 0.16, i * 0.1));
+      notes.forEach((f, i) => playTone(f, f, 0.48, 'triangle', 0.18, i * 0.1));
     }
   }
 
-  const STEP_SEC = 0.214;
+  const STEP_SEC = 0.214; // 約140BPMの8分音符刻み
   const N = {
+    C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98.00, A2: 110.00, B2: 123.47,
     C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
     C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
     C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77, C6: 1046.5
   };
   const CHORDS = [
-    ['A3', 'E4', 'A4', 'C5'],
-    ['F3', 'C4', 'F4', 'A4'],
-    ['G3', 'D4', 'G4', 'B4'],
-    ['E3', 'B3', 'E4', 'G4']
+    ['A2', 'A3', 'E4', 'A4', 'C5'],
+    ['F2', 'F3', 'C4', 'F4', 'A4'],
+    ['G2', 'G3', 'D4', 'G4', 'B4'],
+    ['E2', 'E3', 'B3', 'E4', 'G4']
   ];
   const CHORDS_CHORUS = [
-    ['F3', 'C4', 'F4', 'A4'],
-    ['G3', 'D4', 'G4', 'B4'],
-    ['E3', 'B3', 'E4', 'G4'],
-    ['A3', 'E4', 'A4', 'C5']
+    ['F2', 'F3', 'C4', 'F4', 'A4'],
+    ['G2', 'G3', 'D4', 'G4', 'B4'],
+    ['E2', 'E3', 'B3', 'E4', 'G4'],
+    ['A2', 'A3', 'E4', 'A4', 'C5']
   ];
   const MEL_P1 = ['E5', null, 'C5', 'D5', 'E5', 'G5', 'E5', null, 'D5', null, 'C5', 'D5', 'E5', null, 'B4', null];
   const MEL_P2 = ['A4', 'C5', 'E5', null, 'G5', 'E5', 'C5', null, 'F4', 'A4', 'D5', null, 'E5', 'D5', 'C5', 'B4'];
@@ -435,6 +460,7 @@
 
   function tickSynthBgm(t) {
     if (useExternalBgm || isMuted || !audioCtx || gameState !== 'playing') return;
+    // 暗転(67.0s〜68.8s)は無音ブレイク
     if (t >= 67.0 && t < 68.8) return;
 
     const step = Math.floor(t / STEP_SEC);
@@ -444,82 +470,131 @@
     const bar = Math.floor(step / 16);
     const beat = step % 16;
 
+    // 1. フェーズ1ラスト収縮ビルドアップ (16.7s〜18.2s)
     if (t >= 16.7 && t < 18.2) {
       const idx = Math.floor((t - 16.7) / STEP_SEC);
-      const upFreq = 330 * Math.pow(1.09, idx);
-      playTone(upFreq, upFreq * 1.03, 0.16, 'triangle', 0.09);
+      const upFreq = 330 * Math.pow(1.095, idx);
+      playTone(upFreq, upFreq * 1.03, 0.16, 'triangle', 0.11);
+      playDrum('snare', 0.06 + idx * 0.012);
       return;
     }
 
+    // 2. フェーズ6破裂前ビルドアップ (74.5s〜76.3s)
     if (t >= 74.5 && t < 76.3) {
       const idx = Math.floor((t - 74.5) / STEP_SEC);
-      const upFreq = 350 * Math.pow(1.08, idx);
-      playTone(upFreq, upFreq * 1.04, 0.16, 'sine', 0.085);
+      const upFreq = 360 * Math.pow(1.09, idx);
+      playTone(upFreq, upFreq * 1.04, 0.16, 'triangle', 0.11);
+      playDrum('snare', 0.06 + idx * 0.012);
       return;
     }
 
+    // 3. ラスト約3秒高速乱射 (88.9s〜92.0s): 激しい連打フィニッシュ！
     if (t >= 88.9 && t < 92.0) {
-      playTickDrum(beat % 2 === 0);
+      playDrum(beat % 2 === 0 ? 'kick' : 'snare', 0.16);
+      playDrum('hat', 0.06);
       const chord = CHORDS_CHORUS[bar % 4];
-      const f = N[chord[beat % 4]] * 2;
-      playTone(f, f, 0.14, 'triangle', 0.095);
-      if (beat % 2 === 0) playTone(N[chord[0]], N[chord[0]], 0.14, 'triangle', 0.08);
+      const f = N[chord[(beat % 4) + 1]] * 2;
+      playTone(f, f, 0.14, 'sawtooth', 0.075);
+      playTone(N[chord[0]] * 2, N[chord[0]] * 2, 0.15, 'triangle', 0.11);
       return;
     }
 
-    const isChorus = (t >= 50.0 && t < 67.0) || (t >= 78.6 && t < 88.9);
+    // 通常フェーズ別・段階的盛り上がり構成
+    const isChorus1 = (t >= 50.0 && t < 67.0);
+    const isFinalChorus = (t >= 78.6 && t < 88.9);
+    const isChorus = isChorus1 || isFinalChorus;
     const chordSet = isChorus ? CHORDS_CHORUS : CHORDS;
     const chord = chordSet[bar % 4];
 
-    if ((t >= 28.8 && t < 67.0) || t >= 78.6) {
-      if (beat % 4 === 0) playTickDrum(true);
-      else if (t >= 39.0 && beat % 2 === 0) playTickDrum(false);
+    // ドラム展開 (迫力コントロール)
+    if (t < 19.6) {
+      // 序盤：軽やかなキック＋控えめハット
+      if (beat % 4 === 0) playDrum('kick', 0.08);
+      if (beat % 4 === 2) playDrum('hat', 0.03);
+    } else if (t < 39.0) {
+      // 中盤前半：キック＋スネアでリズム感UP
+      if (beat % 4 === 0) playDrum('kick', 0.11);
+      if (beat % 8 === 4) playDrum('snare', 0.07);
+      if (beat % 2 === 1) playDrum('hat', 0.035);
+    } else if (t < 50.0) {
+      // 青鎖＆高速縦柱：疾走ビート
+      if (beat % 4 === 0) playDrum('kick', 0.13);
+      if (beat % 4 === 2) playDrum('snare', 0.085);
+      playDrum('hat', 0.045);
+    } else if (isChorus1) {
+      // サビ：厚い8ビート
+      if (beat % 4 === 0 || beat === 10) playDrum('kick', 0.15);
+      if (beat % 8 === 4) playDrum('snare', 0.11);
+      playDrum('hat', 0.05);
+    } else if (t >= 69.5 && t < 78.6) {
+      // 間奏：静かめ
+      if (beat % 8 === 0) playDrum('kick', 0.07);
+    } else if (isFinalChorus) {
+      // ラスサビ最高潮：フルビート
+      if (beat % 2 === 0 && beat % 4 === 0) playDrum('kick', 0.16);
+      if (beat % 4 === 2) playDrum('snare', 0.12);
+      playDrum('hat', 0.06);
     }
 
+    // ベースライン (サビでは低音オクターブも重ねて重厚に)
     if (beat % 2 === 0) {
-      const rootF = N[chord[0]];
-      playTone(rootF, rootF, 0.18, 'triangle', isChorus ? 0.085 : 0.065);
+      const rootLow = N[chord[0]];
+      const rootMid = N[chord[1]];
+      const bassVol = isChorus ? 0.12 : 0.085;
+      playTone(rootMid, rootMid, 0.18, 'triangle', bassVol);
+      if (isChorus || t >= 39.0) {
+        playTone(rootLow, rootLow, 0.19, 'sine', bassVol * 0.9);
+      }
     }
 
-    const arpNote = N[chord[beat % 4]];
+    // パワーコード / アルペジオ伴奏
+    const arpNote = N[chord[(beat % 4) + 1]];
     if (arpNote) {
-      playTone(arpNote, arpNote, 0.14, 'sine', isChorus ? 0.06 : 0.048);
+      playTone(arpNote, arpNote, 0.15, isChorus ? 'triangle' : 'sine', isChorus ? 0.075 : 0.055);
     }
 
+    // フェーズ別メロディ
     let melArr = null;
-    let melVol = 0.075;
+    let melVol = 0.085;
     let waveType = 'triangle';
     if (t < 19.6) {
       melArr = MEL_P1;
-      melVol = 0.07;
+      melVol = 0.08;
     } else if (t < 28.8) {
       melArr = MEL_P2;
       waveType = 'sine';
-      melVol = 0.075;
+      melVol = 0.085;
     } else if (t < 39.0) {
       melArr = MEL_P1;
-      melVol = 0.078;
+      melVol = 0.095;
     } else if (t < 50.0) {
       melArr = MEL_P4;
-      melVol = 0.085;
-    } else if (t < 67.0) {
+      melVol = 0.105;
+    } else if (isChorus1) {
       melArr = MEL_S1;
-      melVol = 0.095;
+      melVol = 0.115;
     } else if (t < 78.6) {
       if (beat % 2 === 0) {
         const f = N[MEL_P2[beat]];
-        if (f) playTone(f, f, 0.28, 'sine', 0.065);
+        if (f) playTone(f, f, 0.30, 'sine', 0.08);
       }
       return;
     } else {
       melArr = MEL_S2;
-      melVol = 0.10;
+      melVol = 0.12;
     }
 
     if (melArr) {
       const key = melArr[beat];
       if (key && N[key]) {
-        playTone(N[key], N[key], 0.19, waveType, melVol);
+        const f = N[key];
+        playTone(f, f, 0.20, waveType, melVol);
+        // サビ＆ラスサビではハモリ・オクターブを重ねて迫力UP
+        if (isFinalChorus) {
+          playTone(f * 1.25, f * 1.25, 0.19, 'sine', melVol * 0.55); // 3度上ハモリ
+        } else if (isChorus1 && beat % 2 === 0) {
+          playTone(f * 0.5, f * 0.5, 0.19, 'triangle', melVol * 0.5);
+        }
       }
     }
   }
@@ -548,7 +623,7 @@
     isMuted = !isMuted;
     externalBgm.muted = isMuted;
     if (masterGain && audioCtx) {
-      masterGain.gain.setValueAtTime(isMuted ? 0 : 0.42, audioCtx.currentTime);
+      masterGain.gain.setValueAtTime(isMuted ? 0 : BGM_VOLUME, audioCtx.currentTime);
     }
     btnMute.textContent = isMuted ? '♪ OFF' : '♪ ON';
     btnMute.classList.toggle('muted', isMuted);
@@ -877,7 +952,7 @@
   rebuildAppleCache();
 
   // =========================================================
-  // 入力管理 (PC + 巨大・広範囲タッチパッド)
+  // 入力管理 (PC + 巨大・極薄タッチパッド)
   // =========================================================
   const input = {
     left: false,
@@ -1139,20 +1214,22 @@
   }
 
   // =========================================================
-  // 全7フェーズ弾幕タイムライン
+  // 全7フェーズ弾幕タイムライン (全体カラフル化 & ラスト15%削減)
   // =========================================================
+  const ALL_VIVID_COLS = ['red', 'pink', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple'];
+
   function buildTimeline() {
     scheduledEvents = [];
     const add = (time, fn) => scheduledEvents.push({ time, fn, done: false });
 
-    // フェーズ1: 1.0s 〜 19.6s (カラフル多色化)
+    // フェーズ1: 1.0s 〜 19.6s (全色カラフル)
     const bigAppleSpots = [
       { spawnT: 0.9,  sx: 560, sy: 280, tx: 495, ty: 155, fires: [1.5, 1.85, 2.2],  endT: 2.55, pair: ['pink', 'cyan'] },
       { spawnT: 2.35, sx: 550, sy: 205, tx: 535, ty: 175, fires: [2.7, 3.05, 3.4],  endT: 3.75, pair: ['yellow', 'orange'] },
       { spawnT: 3.6,  sx: 585, sy: 275, tx: 565, ty: 265, fires: [3.95, 4.3, 4.65], endT: 5.0,  pair: ['green', 'blue'] },
       { spawnT: 4.9,  sx: 465, sy: 215, tx: 435, ty: 205, fires: [5.25, 5.6, 5.95], endT: 6.3,  pair: ['purple', 'pink'] },
       { spawnT: 6.2,  sx: 365, sy: 180, tx: 345, ty: 165, fires: [6.55, 6.9, 7.25], endT: 7.6,  pair: ['red', 'yellow'] },
-      { spawnT: 7.5,  sx: 550, sy: 170, tx: 530, ty: 150, fires: [7.85, 8.2, 8.55], endT: 8.95, pair: ['cyan', 'purple'] }
+      { spawnT: 7.5,  sx: 550, sy: 170, tx: 530, ty: 150, fires: [7.85, 8.2, 8.55], endT: 8.95, pair: ['cyan', 'green'] }
     ];
 
     bigAppleSpots.forEach((spot, sIdx) => {
@@ -1201,9 +1278,9 @@
     });
 
     const starPairs = [
-      ['pink', 'purple'],
-      ['cyan', 'blue'],
-      ['yellow', 'orange']
+      ['pink', 'cyan'],
+      ['yellow', 'green'],
+      ['orange', 'purple']
     ];
     [9.8, 10.9, 12.0].forEach((waveT, wIdx) => {
       add(waveT, () => {
@@ -1226,14 +1303,13 @@
             x: cx, y: cy,
             vx: Math.cos(ang) * 108,
             vy: Math.sin(ang) * 108,
-            color: cIn,
+            color: ALL_VIVID_COLS[(i + wIdx * 2) % ALL_VIVID_COLS.length],
             life: 5.5
           });
         }
       });
     });
 
-    const p1MultiCols = ['pink', 'cyan', 'purple', 'yellow', 'orange', 'blue'];
     for (let t = 12.8, s = 0; t <= 16.5; t += 0.07, s++) {
       const step = s;
       add(t, () => {
@@ -1245,12 +1321,12 @@
             x: cx, y: cy,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
-            color: p1MultiCols[(step + k) % p1MultiCols.length],
+            color: ALL_VIVID_COLS[(step + k) % ALL_VIVID_COLS.length],
             life: 5.0
           });
         }
         if (step % 7 === 0) {
-          const ringCol = p1MultiCols[(step / 7) % p1MultiCols.length];
+          const ringCol = ALL_VIVID_COLS[(step / 7) % ALL_VIVID_COLS.length];
           for (let i = 0; i < 16; i++) {
             const a = (i / 16) * Math.PI * 2 + step * 0.14;
             spawnBullet({
@@ -1273,7 +1349,7 @@
         spawnBullet({
           x: cx + Math.cos(ang) * startR,
           y: cy + Math.sin(ang) * startR,
-          color: p1MultiCols[i % p1MultiCols.length],
+          color: ALL_VIVID_COLS[i % ALL_VIVID_COLS.length],
           mode: 'p1_implode_burst',
           life: 5.5,
           meta: { cx, cy, ang, startR, minR: 18, implodeDur: 1.45, burstSpd: 235 + (i % 3) * 35 }
@@ -1285,7 +1361,7 @@
         spawnBullet({
           x: cx + Math.cos(ang) * startR,
           y: cy + Math.sin(ang) * startR,
-          color: p1MultiCols[(i + 2) % p1MultiCols.length],
+          color: ALL_VIVID_COLS[(i + 3) % ALL_VIVID_COLS.length],
           mode: 'p1_implode_burst',
           life: 5.5,
           meta: { cx, cy, ang, startR, minR: 14, implodeDur: 1.45, burstSpd: 185 }
@@ -1293,7 +1369,8 @@
       }
     });
 
-    // フェーズ2: 19.8s 〜 28.8s
+    // フェーズ2: 19.8s 〜 28.8s (白編隊からカラフルな6色弾を撒き散らす)
+    const p2ScatterCols = ['pink', 'cyan', 'yellow', 'purple', 'orange', 'green'];
     add(19.8, () => {
       spawnBullet({ x: 430, y: 205, vx: 0, vy: 0, color: 'black', life: 1.1 });
 
@@ -1336,7 +1413,7 @@
             x: src.x, y: src.y,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
-            color: 'pink',
+            color: p2ScatterCols[(step + k) % p2ScatterCols.length],
             life: 5.5
           });
         }
@@ -1351,7 +1428,7 @@
               x: src.x, y: src.y,
               vx: Math.cos(ang) * 205,
               vy: Math.sin(ang) * 205,
-              color: 'pink',
+              color: p2ScatterCols[(step / 12 + j + 3) % p2ScatterCols.length],
               life: 5.5
             });
           }
@@ -1359,7 +1436,7 @@
       });
     }
 
-    // フェーズ3: 28.8s 〜 39.0s (残り62-54sに1秒に1回の自機狙い3way)
+    // フェーズ3: 28.8s 〜 39.0s (残り62-54sにカラフル自機狙い3way)
     add(28.8, () => {
       const cx = 175, cy = 165;
       for (let i = 0; i < 32; i++) {
@@ -1378,7 +1455,7 @@
         spawnBullet({
           x: cx + Math.cos(ang) * 72,
           y: cy + Math.sin(ang) * 72,
-          color: 'yellow',
+          color: i % 2 === 0 ? 'yellow' : 'orange',
           mode: 'orbit',
           life: 10.5,
           meta: { cx, cy, r: 72, ang, omega: -1.05, dropAt: 4.3, vy: 0 }
@@ -1397,7 +1474,9 @@
       });
     }
 
-    for (let t = 30.2; t <= 37.8; t += 1.0) {
+    const aimCols = ['red', 'orange', 'pink', 'cyan', 'green', 'purple', 'yellow', 'blue'];
+    for (let t = 30.2, idx = 0; t <= 37.8; t += 1.0, idx++) {
+      const cIdx = idx;
       add(t, () => {
         const ox = 610, oy = 215;
         const px = player.x + player.w / 2;
@@ -1410,14 +1489,14 @@
             x: ox, y: oy,
             vx: Math.cos(ang) * 245,
             vy: Math.sin(ang) * 245,
-            color: 'red',
+            color: aimCols[(cIdx + k + 3) % aimCols.length],
             life: 5.0
           });
         }
       });
     }
 
-    // フェーズ4: 39.0s 〜 50.0s
+    // フェーズ4: 39.0s 〜 50.0s (ピンク縦柱をカラフル7色列に)
     add(39.0, () => {
       spawnBullet({
         x: 560, y: 165,
@@ -1438,7 +1517,7 @@
           const a = (j / nodes) * Math.PI * 2;
           spawnBullet({
             x: 560, y: 165,
-            color: 'blue',
+            color: j % 3 === 0 ? 'cyan' : 'blue',
             mode: 'blue_chain',
             life: 11.5,
             meta: { delay, ringIdx: idx, localAng: a, r: 44 }
@@ -1453,7 +1532,7 @@
           spawnBullet({
             x: 552 - rNum * 28, y: 165 + i * 24,
             vx: 0, vy: 175,
-            color: 'red',
+            color: rNum === 0 ? 'red' : 'orange',
             life: 4.5
           });
         }
@@ -1461,9 +1540,11 @@
     });
 
     const pinkDropSpots = [530, 440, 350, 260, 170, 90, 490, 395, 305, 215, 130, 465, 285];
+    const dropPalette = ['pink', 'cyan', 'yellow', 'purple', 'green', 'orange', 'red'];
     pinkDropSpots.forEach((px, pIdx) => {
       const startT = 40.3 + pIdx * 0.46;
       if (startT > 48.2) return;
+      const col = dropPalette[pIdx % dropPalette.length];
       for (let k = 0; k < 10; k++) {
         add(startT + k * 0.042, () => {
           const waveX = Math.sin(k * 0.78) * 16;
@@ -1472,14 +1553,14 @@
             y: 42,
             vx: Math.cos(k * 0.78) * 26,
             vy: 325,
-            color: 'pink',
+            color: col,
             life: 3.5
           });
         });
       }
     });
 
-    // フェーズ5: 50.0s 〜 69.0s
+    // フェーズ5: 50.0s 〜 69.0s (全8色カラフル展開)
     add(50.0, () => {
       const cx = 400, cy = 260;
       for (let i = 0; i < 5; i++) {
@@ -1503,14 +1584,13 @@
             x: cx, y: cy,
             vx: Math.cos(ang) * spdBase * starFactor,
             vy: Math.sin(ang) * spdBase * starFactor,
-            color: (i + layer) % 2 === 0 ? 'red' : 'blue',
+            color: ALL_VIVID_COLS[(i + layer * 2) % ALL_VIVID_COLS.length],
             life: 5.5
           });
         }
       }
     });
 
-    const p5Cols = ['red', 'blue', 'yellow'];
     for (let t = 52.1, step = 0; t <= 57.3; t += 0.076, step++) {
       const s = step;
       add(t, () => {
@@ -1525,7 +1605,7 @@
               x: cx, y: cy,
               vx: Math.cos(ang) * spd,
               vy: Math.sin(ang) * spd,
-              color: p5Cols[(s + sub) % p5Cols.length],
+              color: ALL_VIVID_COLS[(s + a + sub) % ALL_VIVID_COLS.length],
               life: 5.5
             });
           }
@@ -1537,7 +1617,7 @@
             x: cx, y: cy,
             vx: Math.cos(rAng) * rSpd,
             vy: Math.sin(rAng) * rSpd,
-            color: (s % 5 === 0 && r === 0) ? 'black' : p5Cols[Math.floor(Math.random() * p5Cols.length)],
+            color: (s % 5 === 0 && r === 0) ? 'black' : ALL_VIVID_COLS[Math.floor(Math.random() * ALL_VIVID_COLS.length)],
             life: 5.5
           });
         }
@@ -1553,7 +1633,7 @@
           const starShape = 0.72 + 0.36 * Math.cos(5 * ang);
           spawnBullet({
             x: cx, y: cy,
-            color: p5Cols[(i + stIdx) % p5Cols.length],
+            color: ALL_VIVID_COLS[(i + stIdx * 2) % ALL_VIVID_COLS.length],
             mode: 'rotate_star_expand',
             life: 5.5,
             meta: {
@@ -1614,14 +1694,15 @@
     [63.5, 64.25, 65.0, 65.75].forEach(pt => add(pt, () => playSE('peel')));
     add(67.0, () => { playSE('dark'); });
 
-    // フェーズ6: 69.5s 〜 78.6s
+    // フェーズ6: 69.5s 〜 78.6s (外側カラフル2重輪 ＋ 内側5本が5色それぞれの星筋に！)
+    const p6RayCols = ['yellow', 'orange', 'red', 'cyan', 'pink'];
     add(69.5, () => {
       const cx = 400, cy = 260;
       for (let i = 0; i < 42; i++) {
         const ang = (i / 42) * Math.PI * 2;
         spawnBullet({
           x: cx, y: cy,
-          color: 'pink',
+          color: ALL_VIVID_COLS[i % ALL_VIVID_COLS.length],
           mode: 'phase6_burst5',
           life: 10.5,
           meta: { cx, cy, ang, maxR: 162, omega: 0.36, isYellowRay: false }
@@ -1631,7 +1712,7 @@
         const ang = (i / 24) * Math.PI * 2;
         spawnBullet({
           x: cx, y: cy,
-          color: 'pink',
+          color: ALL_VIVID_COLS[(i + 2) % ALL_VIVID_COLS.length],
           mode: 'phase6_burst5',
           life: 10.5,
           meta: { cx, cy, ang, maxR: 120, omega: -0.25, isYellowRay: false }
@@ -1639,10 +1720,11 @@
       }
       for (let arm = 0; arm < 5; arm++) {
         const armAng = -Math.PI / 2 + (arm / 5) * Math.PI * 2;
+        const armCol = p6RayCols[arm];
         for (let k = 0; k < 9; k++) {
           spawnBullet({
             x: cx, y: cy,
-            color: 'yellow',
+            color: armCol,
             mode: 'phase6_burst5',
             life: 10.5,
             meta: {
@@ -1690,14 +1772,13 @@
       });
     }
 
-    // ラスト高速乱射 (88.9s 〜 91.7s): 量2倍強＆ボス360度全方位＋画面外周全方位から降り注ぐ
-    const final4Cols = ['red', 'blue', 'green', 'yellow'];
-    for (let t = 88.9, step = 0; t <= 91.7; t += 0.032, step++) {
+    // ラスト高速乱射 (88.9s 〜 91.7s): 前比15%削減(間隔0.032s→0.038s) & 全8色カラフル全方位シャワー
+    for (let t = 88.9, step = 0; t <= 91.7; t += 0.038, step++) {
       const s = step;
       add(t, () => {
         // 1. ボス中心から360度全方位高速乱射 (4発)
         for (let k = 0; k < 4; k++) {
-          const col = final4Cols[(s + k) % final4Cols.length];
+          const col = ALL_VIVID_COLS[(s + k) % ALL_VIVID_COLS.length];
           const ang = Math.random() * Math.PI * 2;
           const spd = 285 + Math.random() * 210;
           spawnBullet({
@@ -1709,11 +1790,11 @@
             life: 4.5
           });
         }
-        // 2. 画面上空・左右上部全域から全方位へ高速降下 (4発)
+        // 2. 画面上空全域から全方位へ高速降下 (4発)
         for (let k = 0; k < 4; k++) {
-          const col = final4Cols[(s + k + 2) % final4Cols.length];
+          const col = ALL_VIVID_COLS[(s + k + 4) % ALL_VIVID_COLS.length];
           const sx = 44 + Math.random() * 712;
-          const fallAng = Math.PI * 0.5 + (Math.random() - 0.5) * 1.45; // 真下±83°(右下含め全域カバー)
+          const fallAng = Math.PI * 0.5 + (Math.random() - 0.5) * 1.45;
           const spd = 275 + Math.random() * 195;
           spawnBullet({
             x: sx,
@@ -1735,7 +1816,7 @@
               x: ox, y: oy,
               vx: Math.cos(aimAng + j * 0.08) * 370,
               vy: Math.sin(aimAng + j * 0.08) * 370,
-              color: 'red',
+              color: ALL_VIVID_COLS[(s + j + 8) % ALL_VIVID_COLS.length],
               life: 4.0
             });
           }
