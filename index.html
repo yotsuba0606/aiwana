@@ -317,7 +317,7 @@
   const DEV_PASSWORD = '060612';
 
   // =========================================================
-  // サウンドエンジン (迫力連動ダイナミックBGM + SE / 音量アップ版)
+  // サウンドエンジン (迫力連動ダイナミックBGM + SE)
   // =========================================================
   let audioCtx = null;
   let masterGain = null;
@@ -343,7 +343,6 @@
       masterGain.gain.value = isMuted ? 0 : BGM_VOLUME;
       masterGain.connect(audioCtx.destination);
 
-      // スネア・ハイハット用の短いホワイトノイズバッファ
       const len = Math.floor(audioCtx.sampleRate * 0.14);
       noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
@@ -433,7 +432,7 @@
     }
   }
 
-  const STEP_SEC = 0.214; // 約140BPMの8分音符刻み
+  const STEP_SEC = 0.214;
   const N = {
     C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98.00, A2: 110.00, B2: 123.47,
     C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
@@ -460,7 +459,6 @@
 
   function tickSynthBgm(t) {
     if (useExternalBgm || isMuted || !audioCtx || gameState !== 'playing') return;
-    // 暗転(67.0s〜68.8s)は無音ブレイク
     if (t >= 67.0 && t < 68.8) return;
 
     const step = Math.floor(t / STEP_SEC);
@@ -470,7 +468,6 @@
     const bar = Math.floor(step / 16);
     const beat = step % 16;
 
-    // 1. フェーズ1ラスト収縮ビルドアップ (16.7s〜18.2s)
     if (t >= 16.7 && t < 18.2) {
       const idx = Math.floor((t - 16.7) / STEP_SEC);
       const upFreq = 330 * Math.pow(1.095, idx);
@@ -479,7 +476,6 @@
       return;
     }
 
-    // 2. フェーズ6破裂前ビルドアップ (74.5s〜76.3s)
     if (t >= 74.5 && t < 76.3) {
       const idx = Math.floor((t - 74.5) / STEP_SEC);
       const upFreq = 360 * Math.pow(1.09, idx);
@@ -488,7 +484,6 @@
       return;
     }
 
-    // 3. ラスト約3秒高速乱射 (88.9s〜92.0s): 激しい連打フィニッシュ！
     if (t >= 88.9 && t < 92.0) {
       playDrum(beat % 2 === 0 ? 'kick' : 'snare', 0.16);
       playDrum('hat', 0.06);
@@ -499,44 +494,35 @@
       return;
     }
 
-    // 通常フェーズ別・段階的盛り上がり構成
     const isChorus1 = (t >= 50.0 && t < 67.0);
     const isFinalChorus = (t >= 78.6 && t < 88.9);
     const isChorus = isChorus1 || isFinalChorus;
     const chordSet = isChorus ? CHORDS_CHORUS : CHORDS;
     const chord = chordSet[bar % 4];
 
-    // ドラム展開 (迫力コントロール)
     if (t < 19.6) {
-      // 序盤：軽やかなキック＋控えめハット
       if (beat % 4 === 0) playDrum('kick', 0.08);
       if (beat % 4 === 2) playDrum('hat', 0.03);
     } else if (t < 39.0) {
-      // 中盤前半：キック＋スネアでリズム感UP
       if (beat % 4 === 0) playDrum('kick', 0.11);
       if (beat % 8 === 4) playDrum('snare', 0.07);
       if (beat % 2 === 1) playDrum('hat', 0.035);
     } else if (t < 50.0) {
-      // 青鎖＆高速縦柱：疾走ビート
       if (beat % 4 === 0) playDrum('kick', 0.13);
       if (beat % 4 === 2) playDrum('snare', 0.085);
       playDrum('hat', 0.045);
     } else if (isChorus1) {
-      // サビ：厚い8ビート
       if (beat % 4 === 0 || beat === 10) playDrum('kick', 0.15);
       if (beat % 8 === 4) playDrum('snare', 0.11);
       playDrum('hat', 0.05);
     } else if (t >= 69.5 && t < 78.6) {
-      // 間奏：静かめ
       if (beat % 8 === 0) playDrum('kick', 0.07);
     } else if (isFinalChorus) {
-      // ラスサビ最高潮：フルビート
       if (beat % 2 === 0 && beat % 4 === 0) playDrum('kick', 0.16);
       if (beat % 4 === 2) playDrum('snare', 0.12);
       playDrum('hat', 0.06);
     }
 
-    // ベースライン (サビでは低音オクターブも重ねて重厚に)
     if (beat % 2 === 0) {
       const rootLow = N[chord[0]];
       const rootMid = N[chord[1]];
@@ -547,13 +533,11 @@
       }
     }
 
-    // パワーコード / アルペジオ伴奏
     const arpNote = N[chord[(beat % 4) + 1]];
     if (arpNote) {
       playTone(arpNote, arpNote, 0.15, isChorus ? 'triangle' : 'sine', isChorus ? 0.075 : 0.055);
     }
 
-    // フェーズ別メロディ
     let melArr = null;
     let melVol = 0.085;
     let waveType = 'triangle';
@@ -589,9 +573,8 @@
       if (key && N[key]) {
         const f = N[key];
         playTone(f, f, 0.20, waveType, melVol);
-        // サビ＆ラスサビではハモリ・オクターブを重ねて迫力UP
         if (isFinalChorus) {
-          playTone(f * 1.25, f * 1.25, 0.19, 'sine', melVol * 0.55); // 3度上ハモリ
+          playTone(f * 1.25, f * 1.25, 0.19, 'sine', melVol * 0.55);
         } else if (isChorus1 && beat % 2 === 0) {
           playTone(f * 0.5, f * 0.5, 0.19, 'triangle', melVol * 0.5);
         }
@@ -1214,7 +1197,7 @@
   }
 
   // =========================================================
-  // 全7フェーズ弾幕タイムライン (全体カラフル化 & ラスト15%削減)
+  // 全7フェーズ弾幕タイムライン
   // =========================================================
   const ALL_VIVID_COLS = ['red', 'pink', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple'];
 
@@ -1694,7 +1677,7 @@
     [63.5, 64.25, 65.0, 65.75].forEach(pt => add(pt, () => playSE('peel')));
     add(67.0, () => { playSE('dark'); });
 
-    // フェーズ6: 69.5s 〜 78.6s (外側カラフル2重輪 ＋ 内側5本が5色それぞれの星筋に！)
+    // フェーズ6: 69.5s 〜 78.6s (外側カラフル2重輪 ＋ 内側5本が5色それぞれ)
     const p6RayCols = ['yellow', 'orange', 'red', 'cyan', 'pink'];
     add(69.5, () => {
       const cx = 400, cy = 260;
@@ -1772,8 +1755,8 @@
       });
     }
 
-    // ラスト高速乱射 (88.9s 〜 91.7s): 前比15%削減(間隔0.032s→0.038s) & 全8色カラフル全方位シャワー
-    for (let t = 88.9, step = 0; t <= 91.7; t += 0.038, step++) {
+    // ラスト高速乱射 (88.9s 〜 91.7s): さらに15%削減(間隔0.038s→0.045s) & 全8色カラフル全方位シャワー
+    for (let t = 88.9, step = 0; t <= 91.7; t += 0.045, step++) {
       const s = step;
       add(t, () => {
         // 1. ボス中心から360度全方位高速乱射 (4発)
