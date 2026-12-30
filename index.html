@@ -1165,35 +1165,37 @@
 
   // =========================================================
   // フェーズ3: 1本の黒さくらんぼレール軌道評価関数
+  // 【ズル対策】黄色リング(x=142)中心を通過＆地面ギリギリ(y=558..565)を通過
   // =========================================================
   function evalBlackSnakePath(tau) {
     if (tau < 2.1) {
       const u = tau / 2.1;
-      const x = 560 - 385 * u + 38 * Math.sin(u * Math.PI * 4);
+      const x = 560 - 418 * u + 38 * Math.sin(u * Math.PI * 4);
       const y = 225 - 60 * u - 56 * Math.sin(u * Math.PI * 2);
       return { x, y, done: false };
     }
     if (tau < 3.35) {
       const u = (tau - 2.1) / 1.25;
       const x = (u < 0.45)
-        ? 175 - Math.sin((u / 0.45) * Math.PI * 0.5) * 90
-        : 85 + Math.pow((u - 0.45) / 0.55, 1.1) * 315;
+        ? 142 - Math.sin((u / 0.45) * Math.PI * 0.5) * 78
+        : 64 + Math.pow((u - 0.45) / 0.55, 1.1) * 331;
       const y = 165 - Math.sin(u * Math.PI) * 56 + u * 26;
       return { x, y, done: false };
     }
     if (tau < 4.95) {
       const u = (tau - 3.35) / 1.6;
-      const x = 400 - u * 285;
-      const y = 191 + Math.pow(u, 0.92) * 330;
+      const x = 395 - u * 280;
+      const y = 191 + Math.pow(u, 0.92) * 367; // 終点 y = 558
       return { x, y, done: false };
     }
     if (tau < 7.1) {
       const u = (tau - 4.95) / 2.15;
       const x = 115 + u * 745;
-      const y = 521 + Math.sin(u * Math.PI) * 24;
+      // 地面(y=576)の上を歩く自機中心(y=565.5)に確実に当たる地面ギリギリを通過
+      const y = 558 + Math.sin(u * Math.PI) * 7;
       return { x, y, done: false };
     }
-    return { x: 900, y: 540, done: true };
+    return { x: 900, y: 562, done: true };
   }
 
   // =========================================================
@@ -1419,9 +1421,9 @@
       });
     }
 
-    // フェーズ3: 28.8s 〜 39.0s
+    // フェーズ3: 28.8s 〜 39.0s (【ズル対策】黄色リングをXマイナス方向 cx=142 へ移動)
     add(28.8, () => {
-      const cx = 175, cy = 165;
+      const cx = 142, cy = 165;
       for (let i = 0; i < 32; i++) {
         const ang = (i / 32) * Math.PI * 2;
         spawnBullet({
@@ -1755,11 +1757,10 @@
       });
     }
 
-    // ラスト乱射 (88.9s 〜 91.7s): もう少しだけ減らして避けやすい密度に (2+3発, 0.056s間隔)
+    // ラスト乱射 (88.9s 〜 91.7s): 2+3発, 0.056s間隔, 速度50%ダウン
     for (let t = 88.9, step = 0; t <= 91.7; t += 0.056, step++) {
       const s = step;
       add(t, () => {
-        // 1. ボス中心から360度全方位 (2発)
         for (let k = 0; k < 2; k++) {
           const col = ALL_VIVID_COLS[(s + k) % ALL_VIVID_COLS.length];
           const ang = Math.random() * Math.PI * 2;
@@ -1773,7 +1774,6 @@
             life: 6.5
           });
         }
-        // 2. 画面上空全域から全方位へ降下 (3発)
         for (let k = 0; k < 3; k++) {
           const col = ALL_VIVID_COLS[(s + k + 4) % ALL_VIVID_COLS.length];
           const sx = 44 + Math.random() * 712;
@@ -1788,7 +1788,6 @@
             life: 6.5
           });
         }
-        // 3. 右下安置対策・自機狙い2way
         if (s % 10 === 0) {
           const px = player.x + player.w / 2;
           const py = player.y + player.h / 2;
@@ -2416,24 +2415,16 @@
     const remain = Math.max(0, SURVIVAL_TIME - elapsed);
     const pct = Math.min(1, elapsed / SURVIVAL_TIME);
 
+    // 左上：進行バー
     ctx.fillStyle = 'rgba(0,0,0,0.68)';
-    ctx.fillRect(42, 7, 390, 18);
+    ctx.fillRect(42, 7, 450, 18);
     ctx.fillStyle = gameState === 'victory' || gameState === 'clear' ? '#22c55e' : '#38bdf8';
-    ctx.fillRect(44, 9, 386 * pct, 14);
+    ctx.fillRect(44, 9, 446 * pct, 14);
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1;
-    ctx.strokeRect(42, 7, 390, 18);
+    ctx.strokeRect(42, 7, 450, 18);
 
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 12px Courier New, monospace';
-    ctx.textAlign = 'left';
-    if (godMode) {
-      ctx.fillStyle = '#86efac';
-      ctx.fillText(`GOD MODE [HIT:${godHits}]`, 444, 20);
-    } else {
-      ctx.fillText(`DEATH: ${deaths}`, 444, 20);
-    }
-
+    // 右上：デジタルタイマー
     ctx.fillStyle = '#071c0a';
     ctx.fillRect(630, 3, 152, 26);
     ctx.strokeStyle = '#4ade80';
@@ -2443,6 +2434,15 @@
     ctx.font = 'bold 18px Courier New, monospace';
     ctx.textAlign = 'right';
     ctx.fillText(remain.toFixed(2) + 's', 774, 22);
+
+    // 右上：小さい死亡回数カウント (タイマーすぐ下)
+    ctx.font = 'bold 12px Courier New, monospace';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = fadeDarkAlpha > 0.4 ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.9)';
+    const deathLabel = godMode ? `GOD[HIT:${godHits}] DEATH:${deaths}` : `DEATH: ${deaths}`;
+    ctx.strokeText(deathLabel, 760, 48);
+    ctx.fillStyle = godMode ? '#16a34a' : (fadeDarkAlpha > 0.4 ? '#f8fafc' : '#1e293b');
+    ctx.fillText(deathLabel, 760, 48);
     ctx.textAlign = 'left';
 
     if (exitOpen && gameState === 'victory') {
