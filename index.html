@@ -1197,7 +1197,7 @@
   }
 
   // =========================================================
-  // 全7フェーズ弾幕タイムライン
+  // 全7フェーズ弾幕タイムライン (ラスト弾速50%ダウン適用)
   // =========================================================
   const ALL_VIVID_COLS = ['red', 'pink', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple'];
 
@@ -1352,7 +1352,7 @@
       }
     });
 
-    // フェーズ2: 19.8s 〜 28.8s (白編隊からカラフルな6色弾を撒き散らす)
+    // フェーズ2: 19.8s 〜 28.8s
     const p2ScatterCols = ['pink', 'cyan', 'yellow', 'purple', 'orange', 'green'];
     add(19.8, () => {
       spawnBullet({ x: 430, y: 205, vx: 0, vy: 0, color: 'black', life: 1.1 });
@@ -1419,7 +1419,7 @@
       });
     }
 
-    // フェーズ3: 28.8s 〜 39.0s (残り62-54sにカラフル自機狙い3way)
+    // フェーズ3: 28.8s 〜 39.0s
     add(28.8, () => {
       const cx = 175, cy = 165;
       for (let i = 0; i < 32; i++) {
@@ -1479,7 +1479,7 @@
       });
     }
 
-    // フェーズ4: 39.0s 〜 50.0s (ピンク縦柱をカラフル7色列に)
+    // フェーズ4: 39.0s 〜 50.0s
     add(39.0, () => {
       spawnBullet({
         x: 560, y: 165,
@@ -1543,7 +1543,7 @@
       }
     });
 
-    // フェーズ5: 50.0s 〜 69.0s (全8色カラフル展開)
+    // フェーズ5: 50.0s 〜 69.0s
     add(50.0, () => {
       const cx = 400, cy = 260;
       for (let i = 0; i < 5; i++) {
@@ -1677,7 +1677,7 @@
     [63.5, 64.25, 65.0, 65.75].forEach(pt => add(pt, () => playSE('peel')));
     add(67.0, () => { playSE('dark'); });
 
-    // フェーズ6: 69.5s 〜 78.6s (外側カラフル2重輪 ＋ 内側5本が5色それぞれ)
+    // フェーズ6: 69.5s 〜 78.6s
     const p6RayCols = ['yellow', 'orange', 'red', 'cyan', 'pink'];
     add(69.5, () => {
       const cx = 400, cy = 260;
@@ -1755,41 +1755,41 @@
       });
     }
 
-    // ラスト高速乱射 (88.9s 〜 91.7s): さらに15%削減(間隔0.038s→0.045s) & 全8色カラフル全方位シャワー
-    for (let t = 88.9, step = 0; t <= 91.7; t += 0.045, step++) {
+    // ラスト乱射 (88.9s 〜 91.7s): 【修正】弾速を50%ダウン
+    for (let t = 88.9, step = 0; t <= 91.7; t += 0.048, step++) {
       const s = step;
       add(t, () => {
-        // 1. ボス中心から360度全方位高速乱射 (4発)
-        for (let k = 0; k < 4; k++) {
+        // 1. ボス中心から360度全方位 (3発, 速度50%ダウン)
+        for (let k = 0; k < 3; k++) {
           const col = ALL_VIVID_COLS[(s + k) % ALL_VIVID_COLS.length];
           const ang = Math.random() * Math.PI * 2;
-          const spd = 285 + Math.random() * 210;
+          const spd = 142 + Math.random() * 100;
           spawnBullet({
             x: 625 + (Math.random() - 0.5) * 44,
             y: 250 + (Math.random() - 0.5) * 70,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
             color: col,
-            life: 4.5
+            life: 6.5
           });
         }
-        // 2. 画面上空全域から全方位へ高速降下 (4発)
-        for (let k = 0; k < 4; k++) {
+        // 2. 画面上空全域から全方位へ降下 (3発, 速度50%ダウン)
+        for (let k = 0; k < 3; k++) {
           const col = ALL_VIVID_COLS[(s + k + 4) % ALL_VIVID_COLS.length];
           const sx = 44 + Math.random() * 712;
           const fallAng = Math.PI * 0.5 + (Math.random() - 0.5) * 1.45;
-          const spd = 275 + Math.random() * 195;
+          const spd = 135 + Math.random() * 95;
           spawnBullet({
             x: sx,
             y: 36,
             vx: Math.cos(fallAng) * spd,
             vy: Math.sin(fallAng) * spd,
             color: col,
-            life: 4.0
+            life: 6.5
           });
         }
-        // 3. 右下安置対策・自機狙い2way
-        if (s % 6 === 0) {
+        // 3. 右下安置対策・自機狙い2way (速度50%ダウン)
+        if (s % 8 === 0) {
           const px = player.x + player.w / 2;
           const py = player.y + player.h / 2;
           const ox = 625, oy = 240;
@@ -1797,10 +1797,10 @@
           for (let j = -1; j <= 1; j += 2) {
             spawnBullet({
               x: ox, y: oy,
-              vx: Math.cos(aimAng + j * 0.08) * 370,
-              vy: Math.sin(aimAng + j * 0.08) * 370,
+              vx: Math.cos(aimAng + j * 0.08) * 180,
+              vy: Math.sin(aimAng + j * 0.08) * 180,
               color: ALL_VIVID_COLS[(s + j + 8) % ALL_VIVID_COLS.length],
-              life: 4.0
+              life: 6.5
             });
           }
         }
