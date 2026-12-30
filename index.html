@@ -1197,7 +1197,7 @@
   }
 
   // =========================================================
-  // 全7フェーズ弾幕タイムライン (ラスト弾速50%ダウン適用)
+  // 全7フェーズ弾幕タイムライン
   // =========================================================
   const ALL_VIVID_COLS = ['red', 'pink', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple'];
 
@@ -1755,12 +1755,12 @@
       });
     }
 
-    // ラスト乱射 (88.9s 〜 91.7s): 【修正】弾速を50%ダウン
-    for (let t = 88.9, step = 0; t <= 91.7; t += 0.048, step++) {
+    // ラスト乱射 (88.9s 〜 91.7s): もう少しだけ減らして避けやすい密度に (2+3発, 0.056s間隔)
+    for (let t = 88.9, step = 0; t <= 91.7; t += 0.056, step++) {
       const s = step;
       add(t, () => {
-        // 1. ボス中心から360度全方位 (3発, 速度50%ダウン)
-        for (let k = 0; k < 3; k++) {
+        // 1. ボス中心から360度全方位 (2発)
+        for (let k = 0; k < 2; k++) {
           const col = ALL_VIVID_COLS[(s + k) % ALL_VIVID_COLS.length];
           const ang = Math.random() * Math.PI * 2;
           const spd = 142 + Math.random() * 100;
@@ -1773,7 +1773,7 @@
             life: 6.5
           });
         }
-        // 2. 画面上空全域から全方位へ降下 (3発, 速度50%ダウン)
+        // 2. 画面上空全域から全方位へ降下 (3発)
         for (let k = 0; k < 3; k++) {
           const col = ALL_VIVID_COLS[(s + k + 4) % ALL_VIVID_COLS.length];
           const sx = 44 + Math.random() * 712;
@@ -1788,8 +1788,8 @@
             life: 6.5
           });
         }
-        // 3. 右下安置対策・自機狙い2way (速度50%ダウン)
-        if (s % 8 === 0) {
+        // 3. 右下安置対策・自機狙い2way
+        if (s % 10 === 0) {
           const px = player.x + player.w / 2;
           const py = player.y + player.h / 2;
           const ox = 625, oy = 240;
